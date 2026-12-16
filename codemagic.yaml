@@ -6,7 +6,7 @@ workflows:
     working_directory: app
     environment:
       groups:
-        - apple_signing_v2
+        - apple_signing_v3
       vars:
         BUNDLE_ID: com.samaha.carmall
       flutter: stable
