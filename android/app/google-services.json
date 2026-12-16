@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "853609528281",
+    "project_id": "carmallapp-2e325",
+    "storage_bucket": "carmallapp-2e325.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:853609528281:android:6294a68ce17fcc3daab7c8",
+        "android_client_info": {
+          "package_name": "com.samaha.carmall"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "853609528281-foli79el96nc00rbdj2q9alms08sg8sr.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.samaha.carmall",
+            "certificate_hash": "945b015b740dc8600d1f677b219f874ca8b00c37"
+          }
+        },
+        {
+          "client_id": "853609528281-65havhut2lsn3dq7p9mb71m6jsr75s1a.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyArAnrJ6M8-qRYunBSjYfo3YUltAnqwEG8"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "853609528281-65havhut2lsn3dq7p9mb71m6jsr75s1a.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
