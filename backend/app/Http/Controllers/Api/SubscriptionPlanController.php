@@ -1,0 +1,128 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Showroom;
+use App\Models\Subscription;
+use App\Models\SubscriptionPlan;
+use App\Models\Wallet;
+use App\Models\WalletTransaction;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
+
+class SubscriptionPlanController extends Controller
+{
+    public function index(Request $request)
+    {
+        $accountType = $request->query('account_type', 'individual');
+
+        if ($request->user()) {
+            $accountType = $request->user()->account_type ?? $accountType;
+        }
+
+        $plans = Cache::remember("subscription_plans_{$accountType}", 1800, function () use ($accountType) {
+            return SubscriptionPlan::active()
+                ->forAccountType($accountType)
+                ->orderBy('sort_order', 'asc')
+                ->get();
+        });
+
+        return response()->json([
+            'status' => 'success',
+            'account_type' => $accountType,
+            'count' => $plans->count(),
+            'data' => $plans,
+        ]);
+    }
+
+    public function subscribe(Request $request)
+    {
+        $request->validate([
+            'plan_id' => 'required|exists:subscription_plans,id',
+            'showroom_name' => 'nullable|string|max:150',
+        ]);
+
+        $plan = SubscriptionPlan::findOrFail($request->plan_id);
+        $user = $request->user();
+
+        if (! $user) {
+            return response()->json(['status' => 'error', 'message' => 'يجب تسجيل الدخول للاشتراك'], 401);
+        }
+
+        DB::beginTransaction();
+        try {
+            $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();
+            if (! $wallet) {
+                $wallet = Wallet::create([
+                    'user_id' => $user->id,
+                    'available_balance' => 0,
+                    'held_balance' => 0,
+                ]);
+            }
+
+            if ((float) $plan->price > 0) {
+                if ((float) $wallet->available_balance < (float) $plan->price) {
+                    DB::rollBack();
+                    return response()->json([
+                        'status' => 'error',
+                        'message' => 'رصيد المحفظة المتاح (' . number_format($wallet->available_balance, 0) . ' د.ل) غير كافٍ للاشتراك بالباقة (' . number_format($plan->price, 0) . ' د.ل). يرجى شحن المحفظة أولاً.',
+                    ], 400);
+                }
+
+                $wallet->decrement('available_balance', $plan->price);
+
+                WalletTransaction::create([
+                    'wallet_id' => $wallet->id,
+                    'amount' => -$plan->price,
+                    'type' => 'subscription',
+                    'reference_id' => 'plan_' . $plan->id,
+                    'description' => 'اشتراك في ' . $plan->name_ar,
+                ]);
+            }
+
+            // ضمان وجود سجل معرض مرتبط بالمستخدم للاشتراك
+            $showroom = Showroom::firstOrCreate(
+                ['user_id' => $user->id],
+                [
+                    'name' => $request->input('showroom_name', $user->name),
+                    'description' => 'معرض معتمد على منصة CarMall',
+                    'is_active' => true,
+                ]
+            );
+
+            $subscription = Subscription::create([
+                'showroom_id' => $showroom->id,
+                'plan_name' => $plan->name_ar,
+                'price' => $plan->price,
+                'starts_at' => now(),
+                'ends_at' => now()->addDays($plan->duration_days),
+                'status' => 'active',
+            ]);
+
+            if ($plan->account_type === 'showroom' && $user->account_type !== 'admin') {
+                $user->account_type = 'showroom';
+                $user->save();
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'status' => 'success',
+                'message' => 'تم تفعيل ' . $plan->name_ar . ' بنجاح! تمتع بجميع المزايا الحصرية.',
+                'data' => [
+                    'plan' => $plan,
+                    'subscription' => $subscription,
+                    'wallet_balance' => (float) $wallet->fresh()->available_balance,
+                ],
+            ]);
+        } catch (\Exception $e) {
+            DB::rollBack();
+            return response()->json([
+                'status' => 'error',
+                'message' => 'حدث خطأ أثناء تفعيل الاشتراك: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+}
