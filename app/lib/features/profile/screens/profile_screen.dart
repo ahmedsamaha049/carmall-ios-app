@@ -1361,17 +1361,6 @@ class _ProfileScreenState extends State<ProfileScreen> {
               ),
               child: Column(
                 children: [
-                  ListTile(
-                    leading: const Icon(Icons.shield_outlined, color: Colors.greenAccent, size: 22),
-                    title: const Text('التحقق بخطوتين (2FA)', style: TextStyle(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.bold)),
-                    subtitle: const Text('طلب رمز تحقق إضافي عبر الهاتف عند تسجيل الدخول', style: TextStyle(color: Colors.white54, fontSize: 11)),
-                    trailing: Switch(
-                      value: _twoFactorEnabled,
-                      onChanged: _toggle2FA,
-                      activeColor: Colors.greenAccent,
-                    ),
-                  ),
-                  const Divider(color: AppColors.borderLight),
                   _buildOptionTile(
                     icon: Icons.lock_outline_rounded,
                     title: 'تغيير كلمة المرور',

@@ -81,14 +81,14 @@ class _OnboardingStepperScreenState extends State<OnboardingStepperScreen> {
         payload = FormData.fromMap({
           'name': _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'مستخدم كار مول',
           'phone': _phoneController.text.trim(),
-          'two_factor_enabled': _twoFactorEnabled ? 1 : 0,
+          'two_factor_enabled': 0,
           'avatar': await MultipartFile.fromFile(_pickedAvatarPath!),
         });
       } else {
         payload = {
           'name': _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'مستخدم كار مول',
           'phone': _phoneController.text.trim(),
-          'two_factor_enabled': _twoFactorEnabled,
+          'two_factor_enabled': false,
           if (avatarToSave != null) 'avatar_url': avatarToSave,
         };
       }

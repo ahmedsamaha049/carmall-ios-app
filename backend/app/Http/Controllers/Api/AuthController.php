@@ -47,41 +47,7 @@ class AuthController extends Controller
             ], 403);
         }
 
-        // فحص التحقق بخطوتين (2FA) إذا كان مفعلاً
-        if ($user->two_factor_enabled) {
-            if (!$request->two_factor_code) {
-                // توليد كود تحقق جديد آمن تشفيرياً وحفظه للمستخدم
-                $code = (string) random_int(100000, 999999);
-                $user->update(['two_factor_code' => $code]);
-
-                $responsePayload = [
-                    'status' => '2fa_required',
-                    'message' => 'يرجى إدخال رمز التحقق بخطوتين المرسل إلى هاتفك',
-                    'phone_masked' => substr($user->phone ?? '0910000000', 0, 4) . '***' . substr($user->phone ?? '00', -2),
-                ];
-
-                // حجب كود الـ 2FA في الإنتاج لمنع تسريبه، وإتاحته فقط في بيئة التطوير
-                if (! app()->isProduction()) {
-                    $responsePayload['demo_code'] = $code;
-                }
-
-                return response()->json($responsePayload, 200);
-            }
-
-            // في بيئة التطوير فقط نسمح بالرمز التجريبي 123456
-            $isMasterDevCode = (! app()->isProduction()) && hash_equals('123456', (string) $request->two_factor_code);
-            $matchesSavedCode = $user->two_factor_code && hash_equals((string) $user->two_factor_code, (string) $request->two_factor_code);
-
-            if (! $matchesSavedCode && ! $isMasterDevCode) {
-                return response()->json([
-                    'status' => 'error',
-                    'message' => 'رمز التحقق بخطوتين غير صحيح'
-                ], 422);
-            }
-
-            // مسح الكود بعد التحقق الناجح
-            $user->update(['two_factor_code' => null]);
-        }
+        // تم تعطيل التحقق بخطوتين (2FA) بالكامل بناءً على طلب المنصة لتسجيل دخول فوري وسلس
 
         // إنشاء التوكن (مع مدة طويلة إذا تم تفعيل "تذكرني")
         $tokenExpiresAt = $request->boolean('remember_me') ? now()->addMonths(6) : now()->addDays(7);
@@ -345,17 +311,15 @@ class AuthController extends Controller
     public function toggle2FA(Request $request)
     {
         $user = $request->user();
-        $newState = !$user->two_factor_enabled;
-        
         $user->update([
-            'two_factor_enabled' => $newState,
-            'two_factor_code' => null
+            'two_factor_enabled' => false,
+            'two_factor_code' => null,
         ]);
 
         return response()->json([
             'status' => 'success',
-            'two_factor_enabled' => $newState,
-            'message' => $newState ? 'تم تفعيل التحقق بخطوتين بنجاح 🔒' : 'تم تعطيل التحقق بخطوتين'
+            'two_factor_enabled' => false,
+            'message' => 'تم تعطيل التحقق بخطوتين',
         ]);
     }
 
