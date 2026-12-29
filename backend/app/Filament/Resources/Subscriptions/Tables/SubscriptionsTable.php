@@ -51,6 +51,24 @@ class SubscriptionsTable
                     ->suffix(' يوم')
                     ->sortable(),
 
+                TextColumn::make('max_ads')
+                    ->label('حد الإعلانات')
+                    ->formatStateUsing(fn ($state): string => (int) $state < 0 ? 'غير محدود' : (string) $state)
+                    ->badge()
+                    ->color('info'),
+
+                TextColumn::make('max_auctions')
+                    ->label('حد المزادات')
+                    ->formatStateUsing(fn ($state): string => (int) $state < 0 ? 'غير محدود' : (string) $state)
+                    ->badge()
+                    ->color('warning'),
+
+                TextColumn::make('max_featured_ads')
+                    ->label('المميزة')
+                    ->formatStateUsing(fn ($state): string => (int) $state < 0 ? 'الكل مميز' : (string) $state)
+                    ->badge()
+                    ->color('success'),
+
                 ColorColumn::make('color_hex')
                     ->label('اللون المميز'),
 

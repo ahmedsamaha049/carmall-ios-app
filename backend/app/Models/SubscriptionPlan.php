@@ -19,6 +19,10 @@ class SubscriptionPlan extends Model
         'price',
         'original_price',
         'duration_days',
+        'max_ads',
+        'max_auctions',
+        'max_featured_ads',
+        'grants_verified_badge',
         'features',
         'badge_text',
         'icon_name',
@@ -32,11 +36,27 @@ class SubscriptionPlan extends Model
         'features' => 'array',
         'is_active' => 'boolean',
         'is_featured' => 'boolean',
+        'grants_verified_badge' => 'boolean',
         'price' => 'float',
         'original_price' => 'float',
         'duration_days' => 'integer',
+        'max_ads' => 'integer',
+        'max_auctions' => 'integer',
+        'max_featured_ads' => 'integer',
         'sort_order' => 'integer',
     ];
+
+    protected static function booted(): void
+    {
+        $clear = function (): void {
+            \Illuminate\Support\Facades\Cache::forget('subscription_plans_individual');
+            \Illuminate\Support\Facades\Cache::forget('subscription_plans_showroom');
+            \Illuminate\Support\Facades\Cache::forget('subscription_plans_both');
+            \Illuminate\Support\Facades\Cache::forget('subscription_plans_admin');
+        };
+        static::saved($clear);
+        static::deleted($clear);
+    }
 
     public function scopeActive($query)
     {

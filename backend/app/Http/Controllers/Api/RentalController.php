@@ -149,8 +149,18 @@ class RentalController extends Controller
         $validated['advertiser_info'] = $advInfo;
 
         $user = $request->user();
+        $quotaCheck = app(\App\Services\SubscriptionQuotaService::class)->canCreateAd($user);
+        if (! $quotaCheck['allowed']) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $quotaCheck['message'],
+                'quota_exceeded' => true,
+            ], 403);
+        }
+
         $validated['user_id'] = $user->id;
         $validated['showroom_id'] = $user->showroom?->id;
+        $validated['is_featured'] = $quotaCheck['auto_feature'];
         $validated['is_for_rent'] = true;
         $validated['is_auction'] = false;
         $validated['price'] = $validated['daily_rent_price'];

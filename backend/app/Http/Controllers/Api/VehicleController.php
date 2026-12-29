@@ -88,9 +88,9 @@ class VehicleController extends Controller
                   ->orderBy('id', 'desc');
         } elseif ($request->filled('user_city') || $request->filled('city')) {
             $uCity = $request->user_city ?? $request->city;
-            $query->orderByRaw('(city = ?) DESC', [$uCity])->latest();
+            $query->orderByDesc('is_featured')->orderByRaw('(city = ?) DESC', [$uCity])->latest();
         } else {
-            $query->latest();
+            $query->orderByDesc('is_featured')->latest();
         }
 
         $vehicles = $query->paginate((int) $request->get('per_page', 20));
@@ -168,9 +168,19 @@ class VehicleController extends Controller
         ]);
 
         $user = $request->user();
+        $quotaCheck = app(\App\Services\SubscriptionQuotaService::class)->canCreateAd($user);
+        if (! $quotaCheck['allowed']) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $quotaCheck['message'],
+                'quota_exceeded' => true,
+            ], 403);
+        }
+
         $validated['user_id'] = $user->id;
         $validated['showroom_id'] = $user->showroom?->id;
         $validated['currency'] = $validated['currency'] ?? 'LYD';
+        $validated['is_featured'] = $quotaCheck['auto_feature'];
         if (! empty($validated['is_for_rent'])) {
             $validated['is_auction'] = false;
         }

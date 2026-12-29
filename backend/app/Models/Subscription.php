@@ -7,7 +7,9 @@ use Illuminate\Database\Eloquent\Model;
 class Subscription extends Model
 {
     protected $fillable = [
+        'user_id',
         'showroom_id',
+        'subscription_plan_id',
         'plan_name',
         'price',
         'starts_at',
@@ -21,8 +23,18 @@ class Subscription extends Model
         'ends_at' => 'datetime',
     ];
 
+    public function user()
+    {
+        return $this->belongsTo(User::class);
+    }
+
     public function showroom()
     {
         return $this->belongsTo(Showroom::class);
+    }
+
+    public function plan()
+    {
+        return $this->belongsTo(SubscriptionPlan::class, 'subscription_plan_id');
     }
 }

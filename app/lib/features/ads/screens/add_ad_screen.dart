@@ -36,6 +36,7 @@ class _AddAdScreenState extends State<AddAdScreen> {
 
   // Wizard State
   int _currentStep = 0;
+  bool _isGoingForward = true;
   final int _totalSteps = 6;
 
   // New Fields State
@@ -396,6 +397,7 @@ class _AddAdScreenState extends State<AddAdScreen> {
   void _nextStep() {
     if (_currentStep < _totalSteps - 1) {
       setState(() {
+        _isGoingForward = true;
         _currentStep++;
       });
     } else {
@@ -406,6 +408,7 @@ class _AddAdScreenState extends State<AddAdScreen> {
   void _previousStep() {
     if (_currentStep > 0) {
       setState(() {
+        _isGoingForward = false;
         _currentStep--;
       });
     }
@@ -427,8 +430,11 @@ class _AddAdScreenState extends State<AddAdScreen> {
       currentStep: _currentStep,
       steps: stepItems,
       onStepTapped: (index) {
-        if (index <= _currentStep) {
-          setState(() => _currentStep = index);
+        if (index <= _currentStep && index != _currentStep) {
+          setState(() {
+            _isGoingForward = index > _currentStep;
+            _currentStep = index;
+          });
         }
       },
     );
@@ -465,46 +471,22 @@ class _AddAdScreenState extends State<AddAdScreen> {
           textAlign: TextAlign.center,
         ),
         const SizedBox(height: 24),
-        _buildCategoryCard('السيارات الخاصة', Icons.directions_car, 'private_cars'),
-        const SizedBox(height: 16),
-        _buildCategoryCard('الشاحنات', Icons.local_shipping, 'trucks'),
-        const SizedBox(height: 16),
-        _buildCategoryCard('المعدات الثقيلة والالات', Icons.precision_manufacturing, 'heavy_equipment'),
+        _buildCategoryCard('السيارات الخاصة', 'سيدان، دفع رباعي، كوبيه، وسيارات عائلية', Icons.directions_car_filled_rounded, 'private_cars'),
+        const SizedBox(height: 14),
+        _buildCategoryCard('الشاحنات', 'رؤوس شاحنات، قلابات، نقل بضائع ومبردات', Icons.local_shipping_rounded, 'trucks'),
+        const SizedBox(height: 14),
+        _buildCategoryCard('المعدات الثقيلة والآلات', 'حفارات، لوادر، رافعات وآلات إنشائية', Icons.precision_manufacturing_rounded, 'heavy_equipment'),
       ],
     );
   }
 
-  Widget _buildCategoryCard(String title, IconData icon, String value) {
-    final isSelected = _selectedMainCategory == value;
-    return GestureDetector(
+  Widget _buildCategoryCard(String title, String subtitle, IconData icon, String value) {
+    return LuxurySelectionCard(
+      title: title,
+      subtitle: subtitle,
+      icon: icon,
+      isSelected: _selectedMainCategory == value,
       onTap: () => _onMainCategorySelected(value),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: isSelected ? AppColors.accent.withOpacity(0.2) : const Color(0xFF1E293B),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: isSelected ? AppColors.accent : Colors.transparent,
-            width: 2,
-          ),
-        ),
-        child: Row(
-          children: [
-            Icon(icon, color: isSelected ? AppColors.accent : Colors.white70, size: 32),
-            const SizedBox(width: 16),
-            Text(
-              title,
-              style: TextStyle(
-                color: isSelected ? AppColors.accent : Colors.white,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const Spacer(),
-            if (isSelected) const Icon(Icons.check_circle, color: AppColors.accent),
-          ],
-        ),
-      ),
     );
   }
 
@@ -1064,58 +1046,13 @@ class _AddAdScreenState extends State<AddAdScreen> {
   }
 
   Widget _buildModeSegmentedControl() {
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceElevated,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.borderLight, width: 1),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _adMode = 0),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _adMode == 0 ? AppColors.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.directions_car_rounded, size: 16, color: _adMode == 0 ? Colors.white : Colors.white60),
-                    const SizedBox(width: 6),
-                    Text('إعلان بيع سيارة', style: GoogleFonts.cairo(color: _adMode == 0 ? Colors.white : Colors.white70, fontWeight: FontWeight.bold, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: GestureDetector(
-              onTap: () => setState(() => _adMode = 1),
-              child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 10),
-                decoration: BoxDecoration(
-                  color: _adMode == 1 ? AppColors.accent : Colors.transparent,
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.person_search_rounded, size: 16, color: _adMode == 1 ? Colors.white : Colors.white60),
-                    const SizedBox(width: 6),
-                    Text('طلب سيارة (مطلوبة)', style: GoogleFonts.cairo(color: _adMode == 1 ? Colors.white : Colors.white70, fontWeight: FontWeight.bold, fontSize: 13)),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return LuxurySlidingModeToggle(
+      selectedIndex: _adMode,
+      firstLabel: 'إعلان بيع سيارة',
+      firstIcon: Icons.directions_car_rounded,
+      secondLabel: 'طلب سيارة (مطلوبة)',
+      secondIcon: Icons.person_search_rounded,
+      onChanged: (idx) => setState(() => _adMode = idx),
     );
   }
 
@@ -1382,26 +1319,33 @@ class _AddAdScreenState extends State<AddAdScreen> {
               _buildStepIndicator(),
               Expanded(
                 child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
+                  duration: const Duration(milliseconds: 340),
+                  switchInCurve: Curves.easeOutCubic,
+                  switchOutCurve: Curves.easeInCubic,
                   transitionBuilder: (Widget child, Animation<double> animation) {
+                    final dir = _isGoingForward ? -0.09 : 0.09;
                     return SlideTransition(
                       position: Tween<Offset>(
-                        begin: const Offset(0.05, 0),
+                        begin: Offset(dir, 0),
                         end: Offset.zero,
                       ).animate(animation),
                       child: FadeTransition(
                         opacity: animation,
-                        child: child,
+                        child: ScaleTransition(
+                          scale: Tween<double>(begin: 0.975, end: 1.0).animate(animation),
+                          child: child,
+                        ),
                       ),
                     );
                   },
                   child: Container(
                     key: ValueKey<int>(_currentStep),
                     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.all(18),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF151923),
-                      borderRadius: BorderRadius.circular(12),
+                      color: const Color(0xFF141822),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white.withOpacity(0.06)),
                     ),
                     child: SingleChildScrollView(
                       child: _buildStepContent(),
@@ -1409,61 +1353,15 @@ class _AddAdScreenState extends State<AddAdScreen> {
                   ),
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                decoration: const BoxDecoration(
-                  color: AppColors.backgroundDark,
-                  border: Border(top: BorderSide(color: Color(0xFF1E293B), width: 1)),
-                ),
-              child: Row(
-                children: [
-                  if (_currentStep > 0)
-                    Expanded(
-                      flex: 1,
-                      child: OutlinedButton(
-                        onPressed: _previousStep,
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.white24, width: 1),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('السابق', style: TextStyle(fontSize: 14, color: Colors.white70, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  if (_currentStep > 0) const SizedBox(width: 12),
-                  
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: (_currentStep == 0 && _selectedMainCategory == null) || _isPublishing ? null : _nextStep,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        elevation: 0,
-                      ),
-                      child: _isPublishing
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  _currentStep == _totalSteps - 1 ? 'نشر الإعلان' : 'التالي',
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  _currentStep == _totalSteps - 1 ? Icons.publish : Icons.arrow_back_ios_new,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
-                ],
+              LuxuryWizardActionBar(
+                showBack: _currentStep > 0,
+                isLastStep: _currentStep == _totalSteps - 1,
+                isLoading: _isPublishing,
+                isNextDisabled: _currentStep == 0 && _selectedMainCategory == null,
+                finishLabel: 'نشر الإعلان الآن',
+                onBack: _previousStep,
+                onNext: _nextStep,
               ),
-            ),
           ],
         ],
       ),

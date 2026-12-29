@@ -482,6 +482,15 @@ class AuctionController extends Controller
         $defaultCat = Category::first();
         $categoryId = $request->category_id ?? ($defaultCat ? $defaultCat->id : 1);
 
+        $quotaCheck = app(\App\Services\SubscriptionQuotaService::class)->canCreateAuction($user);
+        if (! $quotaCheck['allowed']) {
+            return response()->json([
+                'status' => 'error',
+                'message' => $quotaCheck['message'],
+                'quota_exceeded' => true,
+            ], 403);
+        }
+
         $startsAt = $request->filled('starts_at') ? Carbon::parse($request->starts_at) : Carbon::now();
         $endsAt = $request->filled('ends_at') ? Carbon::parse($request->ends_at) : $startsAt->copy()->addHours(6);
         if ($endsAt->lessThanOrEqualTo($startsAt)) {

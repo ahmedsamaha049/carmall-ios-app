@@ -56,6 +56,31 @@ class SubscriptionForm
                     ->default(30)
                     ->required(),
 
+                TextInput::make('max_ads')
+                    ->label('حد الإعلانات الشهري (-1 = غير محدود)')
+                    ->numeric()
+                    ->default(5)
+                    ->helperText('أدخل -1 للسماح بإعلانات غير محدودة طوال مدة الباقة')
+                    ->required(),
+
+                TextInput::make('max_auctions')
+                    ->label('حد المزادات الشهري (-1 = غير محدود)')
+                    ->numeric()
+                    ->default(0)
+                    ->helperText('0 = لا يسمح بمزادات، -1 = مزادات غير محدودة')
+                    ->required(),
+
+                TextInput::make('max_featured_ads')
+                    ->label('عدد الإعلانات المميزة المثبتة (-1 = الكل مميز)')
+                    ->numeric()
+                    ->default(0)
+                    ->helperText('تُثبّت تلقائياً في صدارة البحث والرئيسية')
+                    ->required(),
+
+                Toggle::make('grants_verified_badge')
+                    ->label('منح شارة الحساب/المعرض الموثق تلقائياً')
+                    ->default(false),
+
                 TextInput::make('badge_text')
                     ->label('شارة التميز الإعلانية')
                     ->placeholder('مثال: الأكثر مبيعاً أو VIP المعارض'),

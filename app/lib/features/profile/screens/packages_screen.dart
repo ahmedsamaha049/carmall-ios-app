@@ -22,6 +22,7 @@ class _PackagesScreenState extends State<PackagesScreen> {
   String _selectedTab = 'individual';
   bool _isLoading = true;
   List<dynamic> _plans = [];
+  Map<String, dynamic>? _quota;
   int? _subscribingPlanId;
 
   @override
@@ -57,6 +58,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
           mounted) {
         setState(() {
           _plans = response.data['data'];
+          _quota = response.data['quota'] is Map
+              ? Map<String, dynamic>.from(response.data['quota'])
+              : null;
           _isLoading = false;
         });
         return;
@@ -317,7 +321,12 @@ class _PackagesScreenState extends State<PackagesScreen> {
       );
 
       if (mounted) {
-        setState(() => _subscribingPlanId = null);
+        setState(() {
+          _subscribingPlanId = null;
+          if (response.data['data']?['quota'] is Map) {
+            _quota = Map<String, dynamic>.from(response.data['data']['quota']);
+          }
+        });
         final msg = response.data['message'] ?? 'تم تفعيل الاشتراك بنجاح!';
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -456,7 +465,9 @@ class _PackagesScreenState extends State<PackagesScreen> {
                               color: Colors.white54,
                             ),
                           ),
-                          const SizedBox(height: 20),
+                          const SizedBox(height: 16),
+
+                          if (_quota != null) _buildQuotaBanner(_quota!),
 
                           // Packages Cards List
                           ..._plans.map((plan) => _buildPackageCard(plan)),
@@ -515,6 +526,100 @@ class _PackagesScreenState extends State<PackagesScreen> {
     );
   }
 
+  Widget _buildQuotaBanner(Map<String, dynamic> quota) {
+    final planName = quota['plan_name']?.toString() ?? 'الباقة المجانية';
+    final hasSub = quota['has_active_subscription'] == true;
+    final maxAds = int.tryParse('${quota['max_ads'] ?? 3}') ?? 3;
+    final remAds = int.tryParse('${quota['remaining_ads'] ?? 0}') ?? 0;
+    final maxAuc = int.tryParse('${quota['max_auctions'] ?? 0}') ?? 0;
+    final remAuc = int.tryParse('${quota['remaining_auctions'] ?? 0}') ?? 0;
+    final endsAt = quota['ends_at']?.toString().split('T').first;
+
+    String fmt(int rem, int max) => max < 0 ? 'غير محدود' : '$rem / $max';
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 20),
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          colors: hasSub
+              ? [AppColors.accent.withOpacity(0.18), const Color(0xFF1A2234)]
+              : [const Color(0xFF1E293B), const Color(0xFF141822)],
+        ),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: hasSub ? AppColors.accent.withOpacity(0.55) : AppColors.borderLight,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(
+                hasSub ? Icons.verified_rounded : Icons.workspace_premium_outlined,
+                color: hasSub ? AppColors.accent : Colors.white70,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  hasSub ? 'باقتك المفعّلة: $planName' : 'باقتك الحالية: $planName',
+                  style: GoogleFonts.cairo(color: Colors.white, fontSize: 13.5, fontWeight: FontWeight.bold),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+              if (endsAt != null && hasSub)
+                Text(
+                  'حتى $endsAt',
+                  style: GoogleFonts.cairo(color: Colors.amberAccent, fontSize: 11, fontWeight: FontWeight.bold),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: _buildQuotaPill('إعلانات متبقية', fmt(remAds, maxAds), Icons.directions_car_rounded),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildQuotaPill('مزادات متبقية', fmt(remAuc, maxAuc), Icons.gavel_rounded),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildQuotaPill(String label, String value, IconData icon) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.black26,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.white10),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: AppColors.accent, size: 15),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: GoogleFonts.cairo(color: Colors.white54, fontSize: 10)),
+                Text(value, style: GoogleFonts.cairo(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPackageCard(Map<String, dynamic> plan) {
     final title = plan['name_ar'] ?? '';
     final price = plan['price']?.toString() ?? '0';
@@ -555,42 +660,44 @@ class _PackagesScreenState extends State<PackagesScreen> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // Title & Icon Header
+                // Title & Icon Header (Fixed: Expanded prevents RIGHT OVERFLOWED on long plan titles)
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    Row(
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: accentColor.withOpacity(0.15),
-                            borderRadius: BorderRadius.circular(12),
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: accentColor.withOpacity(0.15),
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Icon(iconData, color: accentColor, size: 24),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.cairo(
+                              color: Colors.white,
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.bold,
+                              height: 1.25,
+                            ),
                           ),
-                          child: Icon(iconData, color: accentColor, size: 24),
-                        ),
-                        const SizedBox(width: 12),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              title,
-                              style: GoogleFonts.cairo(
-                                color: Colors.white,
-                                fontSize: 16.5,
-                                fontWeight: FontWeight.bold,
-                              ),
+                          const SizedBox(height: 2),
+                          Text(
+                            'اشتراك ${plan['duration_days'] ?? 30} يوماً',
+                            style: GoogleFonts.cairo(
+                              color: Colors.white54,
+                              fontSize: 11.5,
                             ),
-                            Text(
-                              'اشتراك ${plan['duration_days'] ?? 30} يوماً',
-                              style: GoogleFonts.cairo(
-                                color: Colors.white54,
-                                fontSize: 11.5,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
+                          ),
+                        ],
+                      ),
                     ),
                   ],
                 ),

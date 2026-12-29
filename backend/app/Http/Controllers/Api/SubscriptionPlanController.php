@@ -8,18 +8,22 @@ use App\Models\Subscription;
 use App\Models\SubscriptionPlan;
 use App\Models\Wallet;
 use App\Models\WalletTransaction;
+use App\Services\SubscriptionQuotaService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class SubscriptionPlanController extends Controller
 {
-    public function index(Request $request)
+    public function index(Request $request, SubscriptionQuotaService $quotaService)
     {
-        $accountType = $request->query('account_type', 'individual');
+        $user = $request->user('sanctum') ?? $request->user();
+        $accountType = $request->filled('account_type')
+            ? (string) $request->query('account_type')
+            : ($user?->account_type ?? 'individual');
 
-        if ($request->user()) {
-            $accountType = $request->user()->account_type ?? $accountType;
+        if (! in_array($accountType, ['individual', 'showroom', 'both'], true)) {
+            $accountType = 'individual';
         }
 
         $plans = Cache::remember("subscription_plans_{$accountType}", 1800, function () use ($accountType) {
@@ -29,11 +33,15 @@ class SubscriptionPlanController extends Controller
                 ->get();
         });
 
+        $quota = $user ? $quotaService->getQuotaSummary($user) : null;
+
         return response()->json([
             'status' => 'success',
             'account_type' => $accountType,
             'count' => $plans->count(),
             'data' => $plans,
+            'quota' => $quota,
+            'current_subscription' => $quota && $quota['has_active_subscription'] ? $quota : null,
         ]);
     }
 
@@ -93,18 +101,29 @@ class SubscriptionPlanController extends Controller
                 ]);
             }
 
-            // ضمان وجود سجل معرض مرتبط بالمستخدم للاشتراك
-            $showroom = Showroom::firstOrCreate(
-                ['user_id' => $user->id],
-                [
-                    'name' => $request->input('showroom_name', $user->name),
-                    'description' => 'معرض معتمد على منصة CarMall',
-                    'is_active' => true,
-                ]
-            );
+            // ربط الاشتراك بالمعرض فقط إذا كان الحساب معرضاً أو كانت الباقة للمعارض (دون إنشاء معارض وهمية للأفراد)
+            $showroomId = $user->showroom?->id;
+            if ($plan->account_type === 'showroom' && ! $showroomId) {
+                $showroom = Showroom::firstOrCreate(
+                    ['user_id' => $user->id],
+                    [
+                        'name' => $request->input('showroom_name', $user->name),
+                        'description' => 'معرض معتمد على منصة CarMall',
+                        'is_active' => true,
+                    ]
+                );
+                $showroomId = $showroom->id;
+            }
+
+            // إلغاء أي اشتراك سابق نشط للمستخدم قبل تفعيل الباقة الجديدة
+            Subscription::where('user_id', $user->id)
+                ->where('status', 'active')
+                ->update(['status' => 'expired']);
 
             $subscription = Subscription::create([
-                'showroom_id' => $showroom->id,
+                'user_id' => $user->id,
+                'showroom_id' => $showroomId,
+                'subscription_plan_id' => $plan->id,
                 'plan_name' => $plan->name_ar,
                 'price' => $plan->price,
                 'starts_at' => now(),
@@ -119,12 +138,15 @@ class SubscriptionPlanController extends Controller
 
             DB::commit();
 
+            $quota = app(SubscriptionQuotaService::class)->getQuotaSummary($user->fresh());
+
             return response()->json([
                 'status' => 'success',
                 'message' => 'تم تفعيل ' . $plan->name_ar . ' بنجاح! تمتع بجميع المزايا الحصرية.',
                 'data' => [
                     'plan' => $plan,
                     'subscription' => $subscription,
+                    'quota' => $quota,
                     'wallet_balance' => (float) $wallet->fresh()->available_balance,
                 ],
             ]);

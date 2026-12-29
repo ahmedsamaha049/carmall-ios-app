@@ -15,7 +15,7 @@ class Vehicle extends Model
         'internal_features', 'external_features', 'technical_features',
         'is_auction', 'main_category', 'ad_title', 'country', 'neighborhood',
         'city', 'latitude', 'longitude',
-        'advertiser_info', 'allow_similar_ads', 'rejection_reason'
+        'advertiser_info', 'allow_similar_ads', 'rejection_reason', 'is_featured'
     ];
 
     protected $casts = [
@@ -25,6 +25,7 @@ class Vehicle extends Model
         'technical_features' => 'array',
         'is_for_rent' => 'boolean',
         'is_auction' => 'boolean',
+        'is_featured' => 'boolean',
         'advertiser_info' => 'array',
         'allow_similar_ads' => 'boolean',
     ];

@@ -1147,78 +1147,42 @@ class _AddAuctionScreenState extends State<AddAuctionScreen> {
             _buildStepIndicator(),
             Expanded(
               child: AnimatedSwitcher(
-                duration: const Duration(milliseconds: 250),
+                duration: const Duration(milliseconds: 340),
+                switchInCurve: Curves.easeOutCubic,
+                switchOutCurve: Curves.easeInCubic,
                 transitionBuilder: (Widget child, Animation<double> animation) {
                   return SlideTransition(
-                    position: Tween<Offset>(begin: const Offset(0.05, 0), end: Offset.zero).animate(animation),
-                    child: FadeTransition(opacity: animation, child: child),
+                    position: Tween<Offset>(begin: const Offset(-0.08, 0), end: Offset.zero).animate(animation),
+                    child: FadeTransition(
+                      opacity: animation,
+                      child: ScaleTransition(
+                        scale: Tween<double>(begin: 0.975, end: 1.0).animate(animation),
+                        child: child,
+                      ),
+                    ),
                   );
                 },
                 child: Container(
                   key: ValueKey<int>(_currentStep),
                   margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.all(18),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF151923),
-                    borderRadius: BorderRadius.circular(12),
+                    color: const Color(0xFF141822),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white.withOpacity(0.06)),
                   ),
                   child: SingleChildScrollView(child: _buildStepContent()),
                 ),
               ),
             ),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              decoration: const BoxDecoration(
-                color: AppColors.backgroundDark,
-                border: Border(top: BorderSide(color: Color(0xFF1E293B), width: 1)),
-              ),
-              child: Row(
-                children: [
-                  if (_currentStep > 0)
-                    Expanded(
-                      flex: 1,
-                      child: OutlinedButton(
-                        onPressed: _previousStep,
-                        style: OutlinedButton.styleFrom(
-                          side: const BorderSide(color: Colors.white24, width: 1),
-                          padding: const EdgeInsets.symmetric(vertical: 12),
-                          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        ),
-                        child: const Text('السابق', style: TextStyle(fontSize: 14, color: Colors.white70, fontWeight: FontWeight.bold)),
-                      ),
-                    ),
-                  if (_currentStep > 0) const SizedBox(width: 12),
-                  Expanded(
-                    flex: 2,
-                    child: ElevatedButton(
-                      onPressed: (_currentStep == 0 && _selectedMainCategory == null) || _isPublishing ? null : _nextStep,
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.accent,
-                        padding: const EdgeInsets.symmetric(vertical: 12),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                        elevation: 0,
-                      ),
-                      child: _isPublishing
-                          ? const SizedBox(height: 20, width: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
-                          : Row(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Text(
-                                  _currentStep == _totalSteps - 1 ? 'جدولة المزاد' : 'التالي',
-                                  style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
-                                const SizedBox(width: 6),
-                                Icon(
-                                  _currentStep == _totalSteps - 1 ? Icons.publish : Icons.arrow_back_ios_new,
-                                  size: 16,
-                                  color: Colors.white,
-                                ),
-                              ],
-                            ),
-                    ),
-                  ),
-                ],
-              ),
+            LuxuryWizardActionBar(
+              showBack: _currentStep > 0,
+              isLastStep: _currentStep == _totalSteps - 1,
+              isLoading: _isPublishing,
+              isNextDisabled: _currentStep == 0 && _selectedMainCategory == null,
+              finishLabel: 'جدولة المزاد الآن',
+              onBack: _previousStep,
+              onNext: _nextStep,
             ),
           ],
         ),
