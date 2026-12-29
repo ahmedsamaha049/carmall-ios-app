@@ -1312,7 +1312,14 @@ class _AddAdScreenState extends State<AddAdScreen> {
       body: SafeArea(
         child: Column(
           children: [
-            _buildModeSegmentedControl(),
+            // إخفاء مفتاح (بيع/طلب) بعد الخطوة 1 لتوفير مساحة مريحة لكتابة البيانات
+            AnimatedSize(
+              duration: const Duration(milliseconds: 220),
+              curve: Curves.easeOutCubic,
+              child: (_adMode == 1 || _currentStep == 0)
+                  ? _buildModeSegmentedControl()
+                  : const SizedBox.shrink(),
+            ),
             if (_adMode == 1)
               Expanded(child: _buildCarRequestForm())
             else ...[

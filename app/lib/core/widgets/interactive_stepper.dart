@@ -9,8 +9,8 @@ class StepMeta {
   const StepMeta({required this.label, required this.icon});
 }
 
-/// شريط خطوات تفاعلي فاخر مع شريط تقدم متحرك وإمكانية الضغط للرجوع لأي خطوة
-class InteractiveLuxuryStepper extends StatelessWidget {
+/// شريط خطوات تفاعلي فاخر قابل للطي تلقائياً لإعطاء أكبر مساحة للكتابة في الخطوات 2..6
+class InteractiveLuxuryStepper extends StatefulWidget {
   final int currentStep;
   final List<StepMeta> steps;
   final ValueChanged<int>? onStepTapped;
@@ -23,197 +23,247 @@ class InteractiveLuxuryStepper extends StatelessWidget {
   });
 
   @override
+  State<InteractiveLuxuryStepper> createState() => _InteractiveLuxuryStepperState();
+}
+
+class _InteractiveLuxuryStepperState extends State<InteractiveLuxuryStepper> {
+  bool _manualExpand = false;
+
+  @override
+  void didUpdateWidget(covariant InteractiveLuxuryStepper oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.currentStep != widget.currentStep && widget.currentStep > 0) {
+      _manualExpand = false;
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final currentStep = widget.currentStep;
+    final steps = widget.steps;
     final total = steps.length;
     final progress = total > 0 ? ((currentStep + 1) / total).clamp(0.0, 1.0) : 0.0;
     final activeMeta = steps[currentStep.clamp(0, total - 1)];
+    final isExpanded = currentStep == 0 || _manualExpand;
 
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
-      decoration: BoxDecoration(
-        color: AppColors.surfaceDark,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AppColors.borderLight, width: 1.0),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header: Active step title + progress percentage
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(6),
-                decoration: BoxDecoration(
-                  color: AppColors.accent.withOpacity(0.16),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(activeMeta.icon, color: AppColors.accent, size: 17),
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      activeMeta.label,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 13.5,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    Text(
-                      'الخطوة ${currentStep + 1} من $total',
-                      style: const TextStyle(color: Colors.white54, fontSize: 11),
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [
-                      AppColors.accent.withOpacity(0.26),
-                      const Color(0xFFFFB347).withOpacity(0.16),
-                    ],
-                  ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: Border.all(color: AppColors.accent.withOpacity(0.45)),
-                ),
-                child: Text(
-                  '${(progress * 100).round()}%',
-                  style: const TextStyle(
-                    color: AppColors.accent,
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Smooth animated linear progress bar
-          ClipRRect(
-            borderRadius: BorderRadius.circular(6),
-            child: Stack(
+    return GestureDetector(
+      onTap: currentStep > 0
+          ? () {
+              HapticFeedback.selectionClick();
+              setState(() => _manualExpand = !_manualExpand);
+            }
+          : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 240),
+        curve: Curves.easeOutCubic,
+        margin: EdgeInsets.fromLTRB(16, 4, 16, isExpanded ? 8 : 4),
+        padding: EdgeInsets.fromLTRB(14, isExpanded ? 12 : 8, 14, isExpanded ? 12 : 8),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceDark,
+          borderRadius: BorderRadius.circular(isExpanded ? 20 : 14),
+          border: Border.all(color: AppColors.borderLight, width: 1.0),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            // Compact single-row header (always visible)
+            Row(
               children: [
                 Container(
-                  height: 5,
-                  color: const Color(0xFF252A36),
+                  padding: EdgeInsets.all(isExpanded ? 6 : 5),
+                  decoration: BoxDecoration(
+                    color: AppColors.accent.withOpacity(0.16),
+                    borderRadius: BorderRadius.circular(9),
+                  ),
+                  child: Icon(activeMeta.icon, color: AppColors.accent, size: isExpanded ? 17 : 15),
                 ),
-                TweenAnimationBuilder<double>(
-                  duration: const Duration(milliseconds: 350),
-                  curve: Curves.easeOutCubic,
-                  tween: Tween<double>(begin: 0, end: progress),
-                  builder: (context, value, _) {
-                    return FractionallySizedBox(
-                      widthFactor: value,
-                      child: Container(
-                        height: 5,
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [AppColors.accent, Color(0xFFFFB347)],
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Interactive step pills
-          Row(
-            children: List.generate(total, (index) {
-              final isCompleted = index < currentStep;
-              final isActive = index == currentStep;
-              final canTap = onStepTapped != null && index <= currentStep;
-              final meta = steps[index];
-
-              return Expanded(
-                child: GestureDetector(
-                  onTap: canTap
-                      ? () {
-                          HapticFeedback.selectionClick();
-                          onStepTapped!(index);
-                        }
-                      : null,
-                  behavior: HitTestBehavior.opaque,
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Row(
                     children: [
-                      AnimatedContainer(
-                        duration: const Duration(milliseconds: 260),
-                        curve: Curves.easeOutBack,
-                        width: isActive ? 36 : 28,
-                        height: isActive ? 36 : 28,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: isActive
-                              ? const LinearGradient(
-                                  colors: [Color(0xFFFF7A30), Color(0xFFFFB347)],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                )
-                              : null,
-                          color: isActive
-                              ? null
-                              : (isCompleted
-                                  ? AppColors.accent.withOpacity(0.24)
-                                  : const Color(0xFF232834)),
-                          border: Border.all(
-                            color: isActive
-                                ? Colors.white.withOpacity(0.65)
-                                : (isCompleted
-                                    ? AppColors.accent
-                                    : Colors.white12),
-                            width: isActive ? 1.8 : 1.0,
+                      Flexible(
+                        child: Text(
+                          activeMeta.label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: isExpanded ? 13.5 : 13,
+                            fontWeight: FontWeight.bold,
                           ),
-                          boxShadow: isActive
-                              ? [
-                                  BoxShadow(
-                                    color: AppColors.accent.withOpacity(0.42),
-                                    blurRadius: 10,
-                                    spreadRadius: 1,
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: Center(
-                          child: isCompleted
-                              ? const Icon(Icons.check_rounded, color: AppColors.accent, size: 15)
-                              : Icon(
-                                  meta.icon,
-                                  color: isActive ? Colors.white : Colors.white38,
-                                  size: isActive ? 17 : 13,
-                                ),
                         ),
                       ),
-                      const SizedBox(height: 5),
+                      const SizedBox(width: 8),
                       Text(
-                        meta.label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: isActive
-                              ? Colors.white
-                              : (isCompleted ? AppColors.accent : Colors.white38),
-                          fontSize: 9.5,
-                          fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
-                        ),
+                        '${currentStep + 1}/$total',
+                        style: const TextStyle(color: Colors.white54, fontSize: 11, fontWeight: FontWeight.w600),
                       ),
                     ],
                   ),
                 ),
-              );
-            }),
-          ),
-        ],
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      colors: [
+                        AppColors.accent.withOpacity(0.26),
+                        const Color(0xFFFFB347).withOpacity(0.16),
+                      ],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: AppColors.accent.withOpacity(0.45)),
+                  ),
+                  child: Text(
+                    '${(progress * 100).round()}%',
+                    style: const TextStyle(
+                      color: AppColors.accent,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+                if (currentStep > 0) ...[
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    duration: const Duration(milliseconds: 220),
+                    turns: _manualExpand ? 0.5 : 0.0,
+                    child: const Icon(Icons.keyboard_arrow_down_rounded, color: Colors.white54, size: 19),
+                  ),
+                ],
+              ],
+            ),
+            SizedBox(height: isExpanded ? 10 : 6),
+
+            // Smooth animated linear progress bar
+            ClipRRect(
+              borderRadius: BorderRadius.circular(6),
+              child: Stack(
+                children: [
+                  Container(
+                    height: isExpanded ? 5 : 4,
+                    color: const Color(0xFF252A36),
+                  ),
+                  TweenAnimationBuilder<double>(
+                    duration: const Duration(milliseconds: 350),
+                    curve: Curves.easeOutCubic,
+                    tween: Tween<double>(begin: 0, end: progress),
+                    builder: (context, value, _) {
+                      return FractionallySizedBox(
+                        widthFactor: value,
+                        child: Container(
+                          height: isExpanded ? 5 : 4,
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [AppColors.accent, Color(0xFFFFB347)],
+                            ),
+                          ),
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
+            ),
+
+            // Collapsible interactive step pills (expanded on step 1 or when tapped)
+            AnimatedSize(
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              child: isExpanded
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: Row(
+                        children: List.generate(total, (index) {
+                          final isCompleted = index < currentStep;
+                          final isActive = index == currentStep;
+                          final canTap = widget.onStepTapped != null && index <= currentStep;
+                          final meta = steps[index];
+
+                          return Expanded(
+                            child: GestureDetector(
+                              onTap: canTap
+                                  ? () {
+                                      HapticFeedback.selectionClick();
+                                      setState(() => _manualExpand = false);
+                                      widget.onStepTapped!(index);
+                                    }
+                                  : null,
+                              behavior: HitTestBehavior.opaque,
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  AnimatedContainer(
+                                    duration: const Duration(milliseconds: 260),
+                                    curve: Curves.easeOutBack,
+                                    width: isActive ? 36 : 28,
+                                    height: isActive ? 36 : 28,
+                                    decoration: BoxDecoration(
+                                      shape: BoxShape.circle,
+                                      gradient: isActive
+                                          ? const LinearGradient(
+                                              colors: [Color(0xFFFF7A30), Color(0xFFFFB347)],
+                                              begin: Alignment.topLeft,
+                                              end: Alignment.bottomRight,
+                                            )
+                                          : null,
+                                      color: isActive
+                                          ? null
+                                          : (isCompleted
+                                              ? AppColors.accent.withOpacity(0.24)
+                                              : const Color(0xFF232834)),
+                                      border: Border.all(
+                                        color: isActive
+                                            ? Colors.white.withOpacity(0.65)
+                                            : (isCompleted
+                                                ? AppColors.accent
+                                                : Colors.white12),
+                                        width: isActive ? 1.8 : 1.0,
+                                      ),
+                                      boxShadow: isActive
+                                          ? [
+                                              BoxShadow(
+                                                color: AppColors.accent.withOpacity(0.42),
+                                                blurRadius: 10,
+                                                spreadRadius: 1,
+                                              ),
+                                            ]
+                                          : null,
+                                    ),
+                                    child: Center(
+                                      child: isCompleted
+                                          ? const Icon(Icons.check_rounded, color: AppColors.accent, size: 15)
+                                          : Icon(
+                                              meta.icon,
+                                              color: isActive ? Colors.white : Colors.white38,
+                                              size: isActive ? 17 : 13,
+                                            ),
+                                    ),
+                                  ),
+                                  const SizedBox(height: 5),
+                                  Text(
+                                    meta.label,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      color: isActive
+                                          ? Colors.white
+                                          : (isCompleted ? AppColors.accent : Colors.white38),
+                                      fontSize: 9.5,
+                                      fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        }),
+                      ),
+                    )
+                  : const SizedBox.shrink(),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -509,6 +559,10 @@ class LuxuryWizardActionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // إخفاء شريط الأزرار السفلي مؤقتاً عند فتح الكيبورد ليرى المستخدم الحقل بالكامل
+    if (MediaQuery.viewInsetsOf(context).bottom > 100) {
+      return const SizedBox.shrink();
+    }
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 4, 16, 12),
       padding: const EdgeInsets.all(6),
