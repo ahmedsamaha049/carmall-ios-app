@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/services/favorites_service.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_helpers.dart';
 import '../../../core/widgets/app_cached_image.dart';
@@ -64,6 +66,39 @@ class _AdDetailsScreenState extends State<AdDetailsScreen> {
     if (mounted) {
       setState(() => _isLoading = false);
     }
+  }
+
+  void _openFullScreenGallery(List<String> images, int initialIndex, String title) {
+    if (images.isEmpty) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (ctx) => Scaffold(
+          backgroundColor: Colors.black,
+          appBar: AppBar(
+            backgroundColor: Colors.black87,
+            elevation: 0,
+            iconTheme: const IconThemeData(color: Colors.white),
+            title: Text(title, style: const TextStyle(color: Colors.white, fontSize: 15, fontWeight: FontWeight.bold)),
+          ),
+          body: PageView.builder(
+            itemCount: images.length,
+            controller: PageController(initialPage: initialIndex),
+            itemBuilder: (_, idx) => InteractiveViewer(
+              minScale: 1.0,
+              maxScale: 4.0,
+              child: Center(
+                child: AppCachedImage(
+                  imageUrl: images[idx],
+                  fit: BoxFit.contain,
+                  showWatermark: true,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   String _formatDate(dynamic iso) {
@@ -131,7 +166,13 @@ class _AdDetailsScreenState extends State<AdDetailsScreen> {
                   IconButton(
                     icon: const Icon(Icons.share_rounded, color: Colors.white),
                     tooltip: 'مشاركة الإعلان',
-                    onPressed: () => AppHelpers.shareContent(title, 'السعر: ${_vehicle!['price']} د.ل • الموقع: $city'),
+                    onPressed: () {
+                      final sym = SettingsService.currencySymbol(_vehicle!['currency']?.toString());
+                      AppHelpers.shareContent(
+                        title,
+                        'السعر: ${_vehicle!['price']} $sym • الموقع: $city\nhttps://carmall.online/v/${widget.vehicleId}',
+                      );
+                    },
                   ),
                   ValueListenableBuilder<List<Map<String, dynamic>>>(
                     valueListenable: FavoritesService.favoritesNotifier,
@@ -177,47 +218,81 @@ class _AdDetailsScreenState extends State<AdDetailsScreen> {
                           ? PageView.builder(
                               itemCount: images.length,
                               onPageChanged: (i) => setState(() => _currentImage = i),
-                              itemBuilder: (_, idx) => AppCachedImage(
-                                imageUrl: images[idx],
-                                fit: BoxFit.cover,
-                                showWatermark: true,
+                              itemBuilder: (_, idx) => GestureDetector(
+                                onTap: () => _openFullScreenGallery(images, idx, title),
+                                child: AppCachedImage(
+                                  imageUrl: images[idx],
+                                  fit: BoxFit.cover,
+                                  showWatermark: true,
+                                ),
                               ),
                             )
                           : const Icon(Icons.directions_car, size: 100, color: Colors.white24),
+                      // طبقة خفيفة جداً في الأسفل فقط لتحافظ على وضوح وإضاءة الصورة الأصلية (Item 14)
                       IgnorePointer(
-                        child: Container(
-                          decoration: BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [
-                                Colors.transparent,
-                                AppColors.backgroundDark.withOpacity(0.75),
-                                AppColors.backgroundDark,
-                              ],
+                        child: Align(
+                          alignment: Alignment.bottomCenter,
+                          child: Container(
+                            height: 68,
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                colors: [
+                                  Colors.transparent,
+                                  Colors.black.withOpacity(0.45),
+                                ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                      if (images.length > 1)
+                      if (images.isNotEmpty)
                         Positioned(
-                          bottom: 20,
-                          left: 16,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                            decoration: BoxDecoration(color: Colors.black54, borderRadius: BorderRadius.circular(12)),
-                            child: Text('${_currentImage + 1} / ${images.length}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                          bottom: 14,
+                          left: 14,
+                          child: Row(
+                            children: [
+                              InkWell(
+                                borderRadius: BorderRadius.circular(12),
+                                onTap: () => _openFullScreenGallery(images, _currentImage, title),
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: Colors.black.withOpacity(0.68),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(color: Colors.white24),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.photo_library_outlined, color: Colors.white, size: 15),
+                                      SizedBox(width: 5),
+                                      Text('تصفح الصور', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                              if (images.length > 1) ...[
+                                const SizedBox(width: 8),
+                                Container(
+                                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+                                  decoration: BoxDecoration(color: Colors.black.withOpacity(0.68), borderRadius: BorderRadius.circular(12)),
+                                  child: Text('${_currentImage + 1} / ${images.length}', style: const TextStyle(color: Colors.white, fontSize: 12)),
+                                ),
+                              ],
+                            ],
                           ),
                         ),
                       Positioned(
-                        bottom: 16,
-                        right: 16,
+                        bottom: 14,
+                        right: 14,
                         child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                           decoration: BoxDecoration(color: AppColors.accent, borderRadius: BorderRadius.circular(12)),
                           child: Text(
-                            '${_vehicle!['price']} د.ل',
-                            style: const TextStyle(color: Colors.white, fontSize: 20, fontWeight: FontWeight.bold),
+                            '${_vehicle!['price']} ${SettingsService.currencySymbol(_vehicle!['currency']?.toString())}',
+                            style: const TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold),
                           ),
                         ),
                       ),
@@ -231,6 +306,38 @@ class _AdDetailsScreenState extends State<AdDetailsScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
+                      if (images.length > 1) ...[
+                        SizedBox(
+                          height: 68,
+                          child: ListView.separated(
+                            scrollDirection: Axis.horizontal,
+                            itemCount: images.length,
+                            separatorBuilder: (_, __) => const SizedBox(width: 8),
+                            itemBuilder: (_, idx) {
+                              final selected = idx == _currentImage;
+                              return GestureDetector(
+                                onTap: () => _openFullScreenGallery(images, idx, title),
+                                child: Container(
+                                  width: 84,
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(10),
+                                    border: Border.all(
+                                      color: selected ? AppColors.accent : Colors.white12,
+                                      width: selected ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: AppCachedImage(
+                                    imageUrl: images[idx],
+                                    borderRadius: BorderRadius.circular(9),
+                                    fit: BoxFit.cover,
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                      ],
                       Text(title, style: const TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.bold)),
                       if (_vehicle!['status'] == 'rejected' &&
                           _vehicle!['rejection_reason'] != null &&
@@ -350,7 +457,30 @@ class _AdDetailsScreenState extends State<AdDetailsScreen> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 10),
+                    const SizedBox(width: 8),
+                    IconButton(
+                      tooltip: 'استفسار عبر واتساب',
+                      onPressed: () async {
+                        final ok = await AppHelpers.requireAuth(context, actionName: 'التواصل عبر واتساب');
+                        if (!ok || !context.mounted) return;
+                        final cleanPhone = sellerPhone.replaceAll(RegExp(r'[^0-9]'), '').replaceFirst(RegExp(r'^0+'), '218');
+                        final title = (_vehicle?['ad_title'] ?? 'السيارة').toString();
+                        final shareUrl = 'https://carmall.online/v/${widget.vehicleId}';
+                        final text = Uri.encodeComponent('مرحباً، أستفسر عن إعلان: $title\n$shareUrl');
+                        final uri = Uri.parse('https://wa.me/$cleanPhone?text=$text');
+                        if (await canLaunchUrl(uri)) {
+                          await launchUrl(uri, mode: LaunchMode.externalApplication);
+                        }
+                      },
+                      style: IconButton.styleFrom(
+                        backgroundColor: const Color(0xFF25D366).withOpacity(0.16),
+                        side: const BorderSide(color: Color(0xFF25D366)),
+                        padding: const EdgeInsets.all(12),
+                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                      ),
+                      icon: const Icon(Icons.chat_rounded, color: Color(0xFF25D366), size: 22),
+                    ),
+                    const SizedBox(width: 8),
                   ],
                   Expanded(
                     flex: 2,

@@ -27,7 +27,7 @@ class AuctionController extends Controller
      */
     public function index(Request $request)
     {
-        Cache::remember('auctions_lazy_sync', 30, fn () => $this->auctionService->syncAuctionStatuses());
+        Cache::remember('auctions_lazy_sync', 2, fn () => $this->auctionService->syncAuctionStatuses());
 
         $query = Auction::with(['vehicle', 'winner:id,name,avatar', 'seller:id,name,avatar'])
             ->withCount('bids');
@@ -69,6 +69,10 @@ class AuctionController extends Controller
             $auction->is_live = ($auction->status === 'live') && $now->between($startsAt, $endsAt);
             $auction->is_ended = ($auction->status === 'completed') || $now->greaterThan($endsAt);
             $auction->is_upcoming = ($auction->status === 'upcoming') || $now->lessThan($startsAt);
+            $auction->server_now = $now->toIso8601String();
+            $auction->server_now_ms = $now->getTimestampMs();
+            $auction->remaining_seconds = max(0, (int) $now->diffInSeconds($endsAt, false));
+            $auction->starts_in_seconds = max(0, (int) $now->diffInSeconds($startsAt, false));
             $auction->bids_count = (int) ($auction->bids_count ?? 0);
             $auction->highest_bid = (float) ($auction->current_bid ?? $auction->start_price);
 
@@ -89,7 +93,17 @@ class AuctionController extends Controller
      */
     public function show(Request $request, $id)
     {
-        Cache::remember('auctions_lazy_sync', 30, fn () => $this->auctionService->syncAuctionStatuses());
+        $precheck = Auction::find($id);
+        if ($precheck && in_array($precheck->status, ['live', 'upcoming'], true)) {
+            $nowPre = Carbon::now();
+            if ($precheck->ends_at && $nowPre->greaterThanOrEqualTo($precheck->ends_at)) {
+                $this->auctionService->closeAuction($precheck);
+            } elseif ($precheck->status === 'upcoming' && $precheck->starts_at && $nowPre->greaterThanOrEqualTo($precheck->starts_at)) {
+                $precheck->update(['status' => 'live']);
+            }
+        } else {
+            Cache::remember('auctions_lazy_sync', 2, fn () => $this->auctionService->syncAuctionStatuses());
+        }
 
         $auction = Auction::with([
             'vehicle',
@@ -189,10 +203,15 @@ class AuctionController extends Controller
                 'technical_features' => $auction->vehicle->technical_features ?? [],
                 'brand_logo' => $auction->vehicle?->brand_logo,
                 'start_price' => (float) $auction->start_price,
+                'currency' => $auction->currency ?? $auction->vehicle?->currency ?? 'LYD',
                 'current_bid' => $currentBid,
                 'step_value' => $step,
                 'deposit_amount' => (float) ($auction->deposit_amount ?? 5000),
                 'status' => $auction->status,
+                'server_now' => Carbon::now()->toIso8601String(),
+                'server_now_ms' => Carbon::now()->getTimestampMs(),
+                'remaining_seconds' => $auction->ends_at ? max(0, (int) Carbon::now()->diffInSeconds(Carbon::parse($auction->ends_at), false)) : 0,
+                'starts_in_seconds' => $auction->starts_at ? max(0, (int) Carbon::now()->diffInSeconds(Carbon::parse($auction->starts_at), false)) : 0,
                 'starts_at' => $auction->starts_at ? Carbon::parse($auction->starts_at)->toIso8601String() : null,
                 'ends_at' => $auction->ends_at ? Carbon::parse($auction->ends_at)->toIso8601String() : null,
                 'images' => $auction->vehicle ? $auction->vehicle->image_urls : [],
@@ -336,11 +355,12 @@ class AuctionController extends Controller
                     'amount' => $request->amount,
                 ]);
 
-                // قاعدة Anti-Sniping: التمديد فقط إذا تبقى أقل من 120 ثانية
+                // قاعدة Anti-Sniping القابلة للتخصيص من الإعدادات: تمديد تلقائي بعد آخر مزايدة
+                $snipingSeconds = max(30, (int) \App\Models\AppSetting::getValue('auction_sniping_seconds', '120'));
                 $endsAt = Carbon::parse($auction->ends_at);
                 $secondsRemaining = $now->diffInSeconds($endsAt, false);
-                if ($secondsRemaining > 0 && $secondsRemaining < 120) {
-                    $endsAt = $now->copy()->addMinutes(2);
+                if ($secondsRemaining > 0 && $secondsRemaining < $snipingSeconds) {
+                    $endsAt = $now->copy()->addSeconds($snipingSeconds);
                 }
 
                 $auction->update([
@@ -517,6 +537,7 @@ class AuctionController extends Controller
             'seller_id' => $user->id,
             'status' => $status,
             'start_price' => $validated['start_price'],
+            'currency' => $request->input('currency', 'LYD'),
             'current_bid' => $validated['start_price'],
             'step_value' => $validated['step_value'] ?? 500,
             'deposit_amount' => $request->deposit_amount ?? $request->deposit ?? $request->insurance_deposit ?? 5000,
@@ -588,7 +609,7 @@ class AuctionController extends Controller
      */
     public function myAuctions(Request $request)
     {
-        Cache::remember('auctions_lazy_sync', 30, fn () => $this->auctionService->syncAuctionStatuses());
+        Cache::remember('auctions_lazy_sync', 2, fn () => $this->auctionService->syncAuctionStatuses());
 
         $user = $request->user();
         $brandsMap = Cache::remember('brands_icon_map', 3600, fn () => Brand::pluck('icon', 'name')->toArray());
@@ -605,10 +626,15 @@ class AuctionController extends Controller
             ->paginate(20);
 
         $listedAuctions->getCollection()->transform(function ($auction) use ($brandsMap) {
+            $now = Carbon::now();
             $highestBid = $auction->bids->first();
             if ($auction->vehicle && isset($brandsMap[$auction->vehicle->make])) {
                 $auction->vehicle->brand_logo = url($brandsMap[$auction->vehicle->make]);
             }
+            $auction->server_now = $now->toIso8601String();
+            $auction->server_now_ms = $now->getTimestampMs();
+            $auction->remaining_seconds = $auction->ends_at ? max(0, (int) $now->diffInSeconds(Carbon::parse($auction->ends_at), false)) : 0;
+            $auction->starts_in_seconds = $auction->starts_at ? max(0, (int) $now->diffInSeconds(Carbon::parse($auction->starts_at), false)) : 0;
             $auction->highest_bid = $highestBid ? (float) $highestBid->amount : (float) ($auction->current_bid ?? $auction->start_price);
             $auction->top_bidder = $highestBid && $highestBid->user ? [
                 'id' => $highestBid->user->id,
@@ -637,10 +663,15 @@ class AuctionController extends Controller
             ->paginate(20);
 
         $biddedAuctions->getCollection()->transform(function ($auction) use ($user, $brandsMap, $userMaxBids) {
+            $now = Carbon::now();
             $highestBid = $auction->bids->first();
             if ($auction->vehicle && isset($brandsMap[$auction->vehicle->make])) {
                 $auction->vehicle->brand_logo = url($brandsMap[$auction->vehicle->make]);
             }
+            $auction->server_now = $now->toIso8601String();
+            $auction->server_now_ms = $now->getTimestampMs();
+            $auction->remaining_seconds = $auction->ends_at ? max(0, (int) $now->diffInSeconds(Carbon::parse($auction->ends_at), false)) : 0;
+            $auction->starts_in_seconds = $auction->starts_at ? max(0, (int) $now->diffInSeconds(Carbon::parse($auction->starts_at), false)) : 0;
             $auction->my_highest_bid = (float) ($userMaxBids[$auction->id] ?? 0);
             $auction->current_highest_bid = $highestBid ? (float) $highestBid->amount : (float) ($auction->current_bid ?? $auction->start_price);
             $auction->is_winner = ($auction->status === 'completed' && $auction->winner_id === $user->id);

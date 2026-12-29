@@ -27,11 +27,6 @@ class ShowroomController extends Controller
         $showrooms = $query->latest()->paginate((int) $request->get('per_page', 20));
 
         $showrooms->getCollection()->transform(function ($showroom) {
-            if ($showroom->logo && !str_starts_with($showroom->logo, 'http') && !str_starts_with($showroom->logo, 'assets/')) {
-                $showroom->logo_url = url('storage/' . ltrim($showroom->logo, '/'));
-            } else {
-                $showroom->logo_url = $showroom->logo;
-            }
             return $showroom;
         });
 
@@ -61,15 +56,67 @@ class ShowroomController extends Controller
             return $vehicle;
         });
 
-        if ($showroom->logo && !str_starts_with($showroom->logo, 'http') && !str_starts_with($showroom->logo, 'assets/')) {
-            $showroom->logo_url = url('storage/' . ltrim($showroom->logo, '/'));
-        } else {
-            $showroom->logo_url = $showroom->logo;
-        }
+        return response()->json([
+            'status' => 'success',
+            'data' => $showroom,
+        ]);
+    }
+
+    public function myShowroom(Request $request)
+    {
+        $user = $request->user();
+        $showroom = Showroom::firstOrCreate(
+            ['user_id' => $user->id],
+            [
+                'name' => $user->name,
+                'description' => 'معرض معتمد على منصة CarMall',
+                'is_active' => true,
+            ]
+        );
 
         return response()->json([
             'status' => 'success',
             'data' => $showroom,
+        ]);
+    }
+
+    public function updateMyShowroom(Request $request)
+    {
+        $user = $request->user();
+        $validated = $request->validate([
+            'name' => 'sometimes|string|max:255',
+            'description' => 'sometimes|nullable|string|max:2000',
+            'logo' => 'sometimes|nullable|image|mimes:jpeg,png,jpg,webp,heic,heif|max:5120',
+            'logo_url' => 'sometimes|nullable|string|max:2048',
+        ]);
+
+        $showroom = Showroom::firstOrCreate(
+            ['user_id' => $user->id],
+            [
+                'name' => $validated['name'] ?? $user->name,
+                'description' => $validated['description'] ?? 'معرض معتمد على منصة CarMall',
+                'is_active' => true,
+            ]
+        );
+
+        if (isset($validated['name'])) {
+            $showroom->name = $validated['name'];
+        }
+        if (array_key_exists('description', $validated)) {
+            $showroom->description = $validated['description'];
+        }
+        if ($request->hasFile('logo')) {
+            $path = $request->file('logo')->store('showrooms', 'uploads');
+            $showroom->logo = $path;
+        } elseif (! empty($validated['logo_url'])) {
+            $showroom->logo = $validated['logo_url'];
+        }
+        $showroom->save();
+
+        return response()->json([
+            'status' => 'success',
+            'message' => 'تم تحديث بيانات وشعار المعرض بنجاح',
+            'data' => $showroom->fresh(),
         ]);
     }
 }

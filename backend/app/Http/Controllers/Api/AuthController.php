@@ -306,6 +306,25 @@ class AuthController extends Controller
     }
 
     /**
+     * تحديث نغمة الإشعارات المفضلة للمستخدم
+     */
+    public function updateNotificationSound(Request $request)
+    {
+        $validated = $request->validate([
+            'notification_sound' => 'required|string|in:notification_chime,auction_bell,cash_register,alert_horn,carmall_alert',
+        ]);
+
+        $user = $request->user();
+        $user->update(['notification_sound' => $validated['notification_sound']]);
+
+        return response()->json([
+            'status' => 'success',
+            'notification_sound' => $user->notification_sound,
+            'message' => 'تم حفظ نغمة الإشعارات بنجاح',
+        ]);
+    }
+
+    /**
      * تبديل حالة التحقق بخطوتين (2FA)
      */
     public function toggle2FA(Request $request)
@@ -489,9 +508,6 @@ class AuthController extends Controller
             'status' => 'success',
             'message' => 'تم إرسال رمز التحقق إلى رقم هاتفك',
         ];
-        if (! app()->isProduction()) {
-            $payload['demo_code'] = $code;
-        }
         return response()->json($payload);
     }
 
@@ -512,8 +528,7 @@ class AuthController extends Controller
         }
 
         $cachedHash = \Illuminate\Support\Facades\Cache::get('otp_' . ($user->phone ?? $request->login));
-        $isDevBypass = (! app()->isProduction()) && $request->otp === '5544';
-        if (! $isDevBypass && (! $cachedHash || ! Hash::check($request->otp, $cachedHash))) {
+        if (! $cachedHash || ! Hash::check($request->otp, $cachedHash)) {
             return response()->json(['status' => 'error', 'message' => 'رمز التحقق غير صحيح أو منتهي الصلاحية'], 422);
         }
 

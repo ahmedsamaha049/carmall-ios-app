@@ -2,12 +2,14 @@
 
 namespace App\Filament\Resources\Rentals\Tables;
 
+use App\Models\AppNotification;
 use App\Models\Rental;
 use Filament\Actions\Action;
 use Filament\Actions\BulkActionGroup;
 use Filament\Actions\DeleteBulkAction;
 use Filament\Actions\EditAction;
 use Filament\Notifications\Notification;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -18,6 +20,13 @@ class RentalsTable
     {
         return $table
             ->columns([
+                ImageColumn::make('vehicle.images')
+                    ->label('الصورة')
+                    ->disk('uploads')
+                    ->circular()
+                    ->stacked()
+                    ->limit(1),
+
                 TextColumn::make('vehicle.ad_title')
                     ->label('السيارة')
                     ->searchable()
@@ -29,6 +38,11 @@ class RentalsTable
                     ->label('المستأجر')
                     ->searchable()
                     ->sortable(),
+
+                TextColumn::make('user.phone')
+                    ->label('الهاتف')
+                    ->searchable()
+                    ->placeholder('—'),
 
                 TextColumn::make('start_date')
                     ->label('من تاريخ')
@@ -83,7 +97,16 @@ class RentalsTable
                     ->visible(fn (Rental $record): bool => $record->status === 'pending')
                     ->action(function (Rental $record): void {
                         $record->update(['status' => 'active']);
-                        Notification::make()->title('تم تأكيد حجز الإيجار')->success()->send();
+                        $carTitle = $record->vehicle?->ad_title ?: 'السيارة';
+                        AppNotification::create([
+                            'user_id' => $record->user_id,
+                            'title' => '✅ تم تأكيد حجز الإيجار',
+                            'body' => "تم تأكيد طلب استئجار {$carTitle} للفترة من {$record->start_date?->format('Y-m-d')} إلى {$record->end_date?->format('Y-m-d')}.",
+                            'type' => 'rental_confirmed',
+                            'sound' => 'cash_register',
+                            'data' => ['rental_id' => $record->id, 'vehicle_id' => $record->vehicle_id],
+                        ]);
+                        Notification::make()->title('تم تأكيد حجز الإيجار وإرسال إشعار للمستأجر')->success()->send();
                     }),
                 Action::make('completeRental')
                     ->label('إكمال')
@@ -92,7 +115,16 @@ class RentalsTable
                     ->visible(fn (Rental $record): bool => $record->status === 'active')
                     ->action(function (Rental $record): void {
                         $record->update(['status' => 'completed']);
-                        Notification::make()->title('تم إكمال وتسليم الإيجار')->success()->send();
+                        $carTitle = $record->vehicle?->ad_title ?: 'السيارة';
+                        AppNotification::create([
+                            'user_id' => $record->user_id,
+                            'title' => '🏁 تم إكمال رحلة الإيجار',
+                            'body' => "شكراً لاستخدامك CarMall! تم إغلاق وتسليم حجز {$carTitle} بنجاح.",
+                            'type' => 'rental_completed',
+                            'sound' => 'notification_chime',
+                            'data' => ['rental_id' => $record->id, 'vehicle_id' => $record->vehicle_id],
+                        ]);
+                        Notification::make()->title('تم إكمال وتسليم الإيجار وإشعار المستأجر')->success()->send();
                     }),
                 Action::make('cancelRental')
                     ->label('إلغاء')
@@ -102,7 +134,16 @@ class RentalsTable
                     ->visible(fn (Rental $record): bool => in_array($record->status, ['pending', 'active'], true))
                     ->action(function (Rental $record): void {
                         $record->update(['status' => 'cancelled']);
-                        Notification::make()->title('تم إلغاء الحجز')->warning()->send();
+                        $carTitle = $record->vehicle?->ad_title ?: 'السيارة';
+                        AppNotification::create([
+                            'user_id' => $record->user_id,
+                            'title' => '⚠️ تم إلغاء حجز الإيجار',
+                            'body' => "تم إلغاء طلب استئجار {$carTitle}. للاستفسار يرجى التواصل مع الدعم الفني.",
+                            'type' => 'rental_cancelled',
+                            'sound' => 'alert_horn',
+                            'data' => ['rental_id' => $record->id, 'vehicle_id' => $record->vehicle_id],
+                        ]);
+                        Notification::make()->title('تم إلغاء الحجز وإشعار المستأجر')->warning()->send();
                     }),
                 EditAction::make(),
             ])

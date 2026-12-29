@@ -4,6 +4,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_helpers.dart';
 import '../../../core/utils/debouncer.dart';
 import '../../../core/widgets/app_cached_image.dart';
+import '../../../core/widgets/app_shimmer.dart';
 import 'dealer_details_screen.dart';
 
 class DealersScreen extends StatefulWidget {
@@ -95,7 +96,17 @@ class _DealersScreenState extends State<DealersScreen> {
             ),
             Expanded(
               child: _isLoading
-                  ? const Center(child: CircularProgressIndicator(color: AppColors.accent))
+                  ? GridView.builder(
+                      padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 2,
+                        childAspectRatio: 0.85,
+                        crossAxisSpacing: 16,
+                        mainAxisSpacing: 16,
+                      ),
+                      itemCount: 6,
+                      itemBuilder: (_, __) => const ShimmerBox(width: double.infinity, height: 180, radius: 16),
+                    )
                   : _showrooms.isEmpty
                       ? const Center(
                           child: Text('لا توجد معارض مطابقة للبحث', style: TextStyle(color: Colors.white54, fontSize: 15)),

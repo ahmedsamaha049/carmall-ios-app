@@ -43,10 +43,25 @@ class PushNotificationService
         $projectId = $credentials['project_id'];
         $endpoint = "https://fcm.googleapis.com/v1/projects/{$projectId}/messages:send";
 
+        $soundMap = [
+            'notification_chime' => ['channel' => 'carmall_chime_v3', 'android' => 'notification_chime', 'ios' => 'notification_chime.wav'],
+            'auction_bell' => ['channel' => 'carmall_bell_v3', 'android' => 'auction_bell', 'ios' => 'auction_bell.wav'],
+            'cash_register' => ['channel' => 'carmall_cash_v3', 'android' => 'cash_register', 'ios' => 'cash_register.wav'],
+            'alert_horn' => ['channel' => 'carmall_horn_v3', 'android' => 'alert_horn', 'ios' => 'alert_horn.wav'],
+            'carmall_alert' => ['channel' => 'carmall_high_priority_v3', 'android' => 'carmall_alert', 'ios' => 'carmall_alert.wav'],
+        ];
+
+        $recipientSound = null;
+        if ($notification->user_id !== null) {
+            $recipientSound = \App\Models\User::where('id', $notification->user_id)->value('notification_sound');
+        }
+        $soundKey = (string) ($notification->sound ?: ($recipientSound ?: 'notification_chime'));
+        $soundCfg = $soundMap[$soundKey] ?? $soundMap['notification_chime'];
+
         $dataPayload = [
             'notification_id' => (string) $notification->id,
             'type' => (string) ($notification->type ?? 'broadcast'),
-            'sound' => (string) ($notification->sound ?? 'notification_chime'),
+            'sound' => $soundKey,
             'action_url' => (string) ($notification->action_url ?? ''),
         ];
 
@@ -71,15 +86,17 @@ class PushNotificationService
                             'android' => [
                                 'priority' => 'HIGH',
                                 'notification' => [
-                                    'channel_id' => 'carmall_high_priority',
-                                    'sound' => 'carmall_alert',
+                                    'channel_id' => $soundCfg['channel'],
+                                    'sound' => $soundCfg['android'],
                                     'notification_priority' => 'PRIORITY_MAX',
                                     'default_vibrate_timings' => true,
+                                    'visibility' => 'PUBLIC',
                                 ],
                             ],
                             'apns' => [
                                 'headers' => [
                                     'apns-priority' => '10',
+                                    'apns-push-type' => 'alert',
                                 ],
                                 'payload' => [
                                     'aps' => [
@@ -87,7 +104,7 @@ class PushNotificationService
                                             'title' => $notification->title,
                                             'body' => $notification->body,
                                         ],
-                                        'sound' => 'default',
+                                        'sound' => $soundCfg['ios'],
                                         'badge' => 1,
                                         'content-available' => 1,
                                     ],

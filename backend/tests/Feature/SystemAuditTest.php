@@ -378,8 +378,29 @@ class SystemAuditTest extends TestCase
             'is_active' => true,
         ]);
         $ahmed = User::where('email', 'ahmed@carmall.ly')->firstOrFail();
+        // Individual user must be blocked from the 450 LYD Showroom VIP plan (Item 12)
+        $this->actingAs($ahmed, 'sanctum')->postJson('/api/subscriptions/subscribe', ['plan_id' => $plan->id])->assertStatus(403);
+        // Promote to showroom account -> must succeed
+        $ahmed->update(['account_type' => 'showroom']);
         $subRes = $this->actingAs($ahmed, 'sanctum')->postJson('/api/subscriptions/subscribe', ['plan_id' => $plan->id]);
         $this->assertEquals(200, $subRes->status(), 'Subscribe failed: ' . $subRes->getContent());
+
+        // New metadata, settings, showroom, and notification sound endpoints (Items 4, 5, 6, 13, 16)
+        $this->getJson('/api/metadata/countries')->assertStatus(200);
+        $this->getJson('/api/metadata/settings')
+            ->assertStatus(200)
+            ->assertJsonPath('support_phone', '+218 91-4126646')
+            ->assertJsonPath('bank_account_number', '106005329590011')
+            ->assertJsonPath('bank_iban', 'LY37005106106005329590011');
+        $this->actingAs($ahmed, 'sanctum')->getJson('/api/my-showroom')->assertStatus(200);
+        $this->actingAs($ahmed, 'sanctum')->postJson('/api/user/notification-sound', [
+            'notification_sound' => 'auction_bell',
+        ])->assertStatus(200);
+
+        // Deep link Open Graph preview & store fallback routes (Item 17)
+        $this->get("/v/{$vehicleId}")->assertStatus(200)->assertSee('og:title', false);
+        $this->get('/.well-known/assetlinks.json')->assertStatus(200);
+        $this->get('/.well-known/apple-app-site-association')->assertStatus(200);
 
         $this->getJson('/api/showrooms')->assertStatus(200);
         $this->actingAs($ahmed, 'sanctum')->postJson('/api/notifications/read-all')->assertStatus(200);

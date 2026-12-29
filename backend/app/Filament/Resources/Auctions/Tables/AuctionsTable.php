@@ -26,7 +26,7 @@ class AuctionsTable
             ->columns([
                 ImageColumn::make('vehicle.images')
                     ->label('الصورة')
-                    ->disk('public')
+                    ->disk('uploads')
                     ->circular()
                     ->stacked()
                     ->limit(1),

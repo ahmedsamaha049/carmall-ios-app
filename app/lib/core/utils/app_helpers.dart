@@ -306,9 +306,9 @@ class AppHelpers {
                       setDialogState(() => isSending = true);
                       try {
                         await ApiClient.post('/reports', data: {
-                          if (vehicleId != null) 'vehicle_id': vehicleId,
-                          if (auctionId != null) 'auction_id': auctionId,
-                          if (reportedUserId != null) 'reported_user_id': reportedUserId,
+                          'vehicle_id': ?vehicleId,
+                          'auction_id': ?auctionId,
+                          'reported_user_id': ?reportedUserId,
                           'reason': selectedReason,
                           if (detailsController.text.trim().isNotEmpty) 'details': detailsController.text.trim(),
                         });

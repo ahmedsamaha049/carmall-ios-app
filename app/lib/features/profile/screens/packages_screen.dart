@@ -163,7 +163,22 @@ class _PackagesScreenState extends State<PackagesScreen> {
 
   Future<void> _handleSubscribe(Map<String, dynamic> plan) async {
     final planName = plan['name_ar'];
-    final price = plan['price'];
+    final price = double.tryParse(plan['price'].toString()) ?? 0;
+    final user = await SessionService.getUser();
+    final isShowroomPlan = plan['account_type'] == 'showroom' ||
+        plan['slug'] == 'showroom_super_gold' ||
+        price >= 450;
+    if (isShowroomPlan && (user == null || (user['account_type'] != 'showroom' && user['account_type'] != 'admin'))) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('باقة 450 د.ل مخصصة حصرياً لحسابات المعارض والشركات المعتمدة فقط.'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+      return;
+    }
 
     // Apple App Store Compliance (Guideline 3.1.1 / 3.1.3(e)):
     // Commercial showroom/enterprise services on iOS coordinate directly via support rather than unapproved non-IAP digital billing.

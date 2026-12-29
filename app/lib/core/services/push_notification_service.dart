@@ -9,9 +9,26 @@ import '../../features/profile/screens/notifications_screen.dart';
 import '../network/api_client.dart';
 import '../theme/app_colors.dart';
 import 'session_service.dart';
+import 'settings_service.dart';
 
-const String kHighPriorityChannelId = 'carmall_high_priority';
+const String kHighPriorityChannelId = 'carmall_high_priority_v3';
 const String kHighPriorityChannelName = 'تنبيهات كار مول العاجلة والمزادات';
+
+const List<Map<String, String>> kNotificationChannels = [
+  {'id': 'carmall_high_priority_v3', 'name': 'تنبيهات كار مول العاجلة والمزادات', 'sound': 'carmall_alert'},
+  {'id': 'carmall_chime_v3', 'name': 'نغمة رنين كار مول الفاخرة', 'sound': 'notification_chime'},
+  {'id': 'carmall_bell_v3', 'name': 'جرس انطلاق المزاد', 'sound': 'auction_bell'},
+  {'id': 'carmall_cash_v3', 'name': 'تنبيهات المحفظة والتأمين', 'sound': 'cash_register'},
+  {'id': 'carmall_horn_v3', 'name': 'تنبيهات الأمان العاجلة', 'sound': 'alert_horn'},
+];
+
+const Map<String, String> kSoundChannelMap = {
+  'carmall_alert': 'carmall_high_priority_v3',
+  'notification_chime': 'carmall_chime_v3',
+  'auction_bell': 'carmall_bell_v3',
+  'cash_register': 'carmall_cash_v3',
+  'alert_horn': 'carmall_horn_v3',
+};
 
 final FlutterLocalNotificationsPlugin _localNotificationsPlugin = FlutterLocalNotificationsPlugin();
 
@@ -28,6 +45,7 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
       id: message.hashCode,
       title: message.data['title']?.toString() ?? 'تنبيه من CarMall',
       body: message.data['body']?.toString() ?? '',
+      soundKey: message.data['sound']?.toString(),
       payload: message.data['auction_id']?.toString() ?? '',
     );
   }
@@ -35,8 +53,25 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
 
 class PushNotificationService {
   static final GlobalKey<NavigatorState> navigatorKey = GlobalKey<NavigatorState>();
+  static final ValueNotifier<int> unreadCountNotifier = ValueNotifier<int>(0);
   static bool _initialized = false;
   static AudioPlayer? _alertPlayer;
+
+  static Future<void> refreshUnreadCount() async {
+    try {
+      final token = await SessionService.getToken();
+      if (token == null) {
+        unreadCountNotifier.value = 0;
+        return;
+      }
+      final res = await ApiClient.get('/notifications');
+      if (res.statusCode == 200 && res.data['data'] is List) {
+        final list = res.data['data'] as List;
+        final unread = list.where((n) => n['is_read'] != true && n['is_read'] != 1).length;
+        unreadCountNotifier.value = unread;
+      }
+    } catch (_) {}
+  }
 
   static Future<void> init() async {
     if (_initialized) return;
@@ -104,45 +139,76 @@ class PushNotificationService {
         .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>();
     if (androidPlugin != null) {
       await androidPlugin.requestNotificationsPermission();
-      await androidPlugin.createNotificationChannel(
-        const AndroidNotificationChannel(
-          kHighPriorityChannelId,
-          kHighPriorityChannelName,
-          description: 'تنبيهات المزادات المباشرة والمزايدات الأعلى والموافقات الفورية',
-          importance: Importance.max,
-          playSound: true,
-          sound: RawResourceAndroidNotificationSound('carmall_alert'),
-          enableVibration: true,
-        ),
-      );
+      for (final ch in kNotificationChannels) {
+        final snd = ch['sound'] ?? 'carmall_alert';
+        await androidPlugin.createNotificationChannel(
+          AndroidNotificationChannel(
+            ch['id']!,
+            ch['name']!,
+            description: 'تنبيهات المزادات المباشرة والمزايدات الأعلى والموافقات الفورية',
+            importance: Importance.max,
+            playSound: true,
+            sound: RawResourceAndroidNotificationSound(snd),
+            enableVibration: true,
+          ),
+        );
+      }
     }
+  }
+
+  static String _resolveSoundFile(String? soundKey) {
+    if (soundKey != null && kSoundChannelMap.containsKey(soundKey)) {
+      return soundKey;
+    }
+    return 'notification_chime';
+  }
+
+  static Future<void> playSoundKey(String? soundKey) async {
+    try {
+      final fileBase = _resolveSoundFile(soundKey);
+      _alertPlayer ??= AudioPlayer();
+      _alertPlayer!.audioCache.prefix = 'assets/';
+      await _alertPlayer!.stop();
+      await _alertPlayer!.play(AssetSource('audio/$fileBase.wav'), volume: 0.95);
+    } catch (_) {}
+  }
+
+  static Future<void> previewSound(String soundKey) async {
+    try {
+      await SettingsService.setNotificationSound(soundKey);
+      await playSoundKey(soundKey);
+    } catch (_) {}
   }
 
   static Future<void> _showOsNotification({
     required int id,
     required String title,
     required String body,
+    String? soundKey,
     String payload = '',
   }) async {
-    const androidDetails = AndroidNotificationDetails(
-      kHighPriorityChannelId,
+    final fileBase = _resolveSoundFile(soundKey);
+    final channelId = kSoundChannelMap[fileBase] ?? kHighPriorityChannelId;
+    final androidDetails = AndroidNotificationDetails(
+      channelId,
       kHighPriorityChannelName,
       importance: Importance.max,
       priority: Priority.high,
       playSound: true,
-      sound: RawResourceAndroidNotificationSound('carmall_alert'),
+      sound: RawResourceAndroidNotificationSound(fileBase),
       icon: '@mipmap/launcher_icon',
     );
-    const iosDetails = DarwinNotificationDetails(
+    final iosDetails = DarwinNotificationDetails(
       presentAlert: true,
       presentBadge: true,
       presentSound: true,
+      sound: '$fileBase.wav',
     );
     await _localNotificationsPlugin.show(
       id,
       title,
       body,
-      const NotificationDetails(android: androidDetails, iOS: iosDetails),
+      NotificationDetails(android: androidDetails, iOS: iosDetails),
       payload: payload,
     );
   }
@@ -166,12 +232,10 @@ class PushNotificationService {
     final body = message.notification?.body ?? message.data['body']?.toString() ?? '';
     final auctionId = int.tryParse(message.data['auction_id']?.toString() ?? '');
 
-    // تشغيل نغمة التنبيه المميزة
-    try {
-      _alertPlayer ??= AudioPlayer();
-      _alertPlayer!.audioCache.prefix = 'assets/';
-      await _alertPlayer!.play(AssetSource('audio/carmall_alert.wav'), volume: 0.85);
-    } catch (_) {}
+    // تشغيل نغمة التنبيه المميزة حسب نوع الإشعار أو اختيار المستخدم
+    final soundKey = message.data['sound']?.toString() ?? SettingsService.notificationSoundNotifier.value;
+    unreadCountNotifier.value = unreadCountNotifier.value + 1;
+    await playSoundKey(soundKey);
 
     // إظهار بانر تنبيه علوي مميز داخل التطبيق
     final ctx = navigatorKey.currentContext;

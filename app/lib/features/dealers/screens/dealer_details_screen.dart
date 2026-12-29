@@ -70,6 +70,19 @@ class _DealerDetailsScreenState extends State<DealerDetailsScreen> {
             expandedHeight: 240.0,
             pinned: true,
             iconTheme: const IconThemeData(color: Colors.white),
+            actions: [
+              IconButton(
+                icon: const Icon(Icons.share_rounded, color: Colors.white),
+                tooltip: 'مشاركة رابط المعرض',
+                onPressed: () {
+                  final id = _showroom?['id'] ?? widget.showroomId;
+                  AppHelpers.shareContent(
+                    name,
+                    '$description\nhttps://carmall.online/s/$id',
+                  );
+                },
+              ),
+            ],
             flexibleSpace: FlexibleSpaceBar(
               background: Stack(
                 fit: StackFit.expand,

@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:device_preview/device_preview.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'core/theme/app_theme.dart';
 import 'core/services/settings_service.dart';
@@ -18,7 +20,15 @@ void main() async {
   await FavoritesService.init();
   await LocationService.init();
   await PushNotificationService.init();
-  runApp(const CarMallApp());
+  runApp(
+    DevicePreview(
+      enabled: kIsWeb,
+      defaultDevice: Devices.ios.iPhone13ProMax,
+      isToolbarVisible: true,
+      storage: DevicePreviewStorage.none(),
+      builder: (context) => const CarMallApp(),
+    ),
+  );
 }
 
 class CarMallApp extends StatelessWidget {
@@ -33,6 +43,8 @@ class CarMallApp extends StatelessWidget {
           valueListenable: SettingsService.localeNotifier,
           builder: (context, locale, _) {
             return MaterialApp(
+              useInheritedMediaQuery: true,
+              builder: DevicePreview.appBuilder,
               navigatorKey: PushNotificationService.navigatorKey,
               title: 'Car Mall',
               debugShowCheckedModeBanner: false,

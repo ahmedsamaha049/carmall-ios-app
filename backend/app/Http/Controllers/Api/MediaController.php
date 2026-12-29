@@ -10,7 +10,7 @@ use Illuminate\Support\Str;
 class MediaController extends Controller
 {
     /**
-     * رفع حتى 15 صورة حقيقية مع ختم العلامة المائية الشفافة لشعار المنصة على صور الإعلانات
+     * توحيد public/uploads كمسار أساسي أول للرفع والقراءة (متوافق 100% مع Filament وHostinger)
      */
     public function upload(Request $request)
     {
@@ -18,7 +18,7 @@ class MediaController extends Controller
             'images' => 'required_without:image|array|max:15',
             'images.*' => 'image|mimes:jpeg,png,jpg,webp,heic,heif|max:8192',
             'image' => 'required_without:images|image|mimes:jpeg,png,jpg,webp,heic,heif|max:8192',
-            'folder' => 'nullable|string|in:vehicles,auctions,rentals,offers,avatars',
+            'folder' => 'nullable|string|in:vehicles,auctions,rentals,offers,avatars,receipts',
         ]);
 
         $folder = $request->input('folder', 'vehicles');
@@ -44,8 +44,9 @@ class MediaController extends Controller
                 }
             }
 
-            $path = $file->store($folder, 'public');
-            static::syncToPublicUploads($path);
+            // الحفظ المباشر في public/uploads عبر القرص الموحد uploads (ونُسخ احتياطي اختياري إلى public)
+            $path = $file->store($folder, 'uploads');
+            static::syncFromUploadsToPublic($path);
             $paths[] = $path;
             $urls[] = static::buildPublicUrl($path, time());
         }
@@ -108,6 +109,37 @@ class MediaController extends Controller
     }
 
     /**
+     * مزامنة عكسية اختيارية من public/uploads إلى storage/app/public عند رفع التطبيق
+     */
+    public static function syncFromUploadsToPublic(?string $relativePath): void
+    {
+        if (! $relativePath) {
+            return;
+        }
+        $clean = ltrim(str_replace('\\', '/', $relativePath), '/');
+        if ($clean === '' || str_contains($clean, '..') || str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://')) {
+            return;
+        }
+
+        try {
+            $source = public_path('uploads/' . $clean);
+            if (! is_file($source)) {
+                return;
+            }
+            $dest = Storage::disk('public')->path($clean);
+            $destDir = dirname($dest);
+            if (! is_dir($destDir)) {
+                @mkdir($destDir, 0755, true);
+            }
+            if (! is_file($dest) || @filemtime($source) > @filemtime($dest) || @filesize($source) !== @filesize($dest)) {
+                @copy($source, $dest);
+            }
+        } catch (\Throwable $e) {
+            // لا نوقف الحفظ في حال وجود قيد أذونات مؤقت
+        }
+    }
+
+    /**
      * بث الصورة عبر query string (?path=...) لتجاوز اعتراض خادم الويب لامتدادات الصور في مسارات API
      */
     public function stream(Request $request)
@@ -117,7 +149,7 @@ class MediaController extends Controller
     }
 
     /**
-     * خدمة الصور مباشرة عبر PHP لتفادي قيود storage:link (symlink) على الاستضافة المشتركة
+     * خدمة الصور مباشرة عبر PHP مع أولوية لـ public/uploads ثم fallback إلى storage/app/public
      */
     public function serve(string $path)
     {
@@ -126,28 +158,29 @@ class MediaController extends Controller
             abort(404);
         }
 
+        // 1. الأولوية لـ public/uploads (المسار الموحد للوحة التحكم Filament ورفع التطبيق)
+        $uploadsDir = public_path('uploads');
+        if (! is_dir($uploadsDir)) {
+            @mkdir($uploadsDir, 0755, true);
+        }
+        $uploadsBase = realpath($uploadsDir);
+        $uploadsTarget = $uploadsBase ? realpath($uploadsBase . DIRECTORY_SEPARATOR . $cleanPath) : false;
+        if ($uploadsBase && $uploadsTarget && str_starts_with($uploadsTarget, $uploadsBase . DIRECTORY_SEPARATOR) && is_file($uploadsTarget)) {
+            return response()->file($uploadsTarget, [
+                'Cache-Control' => 'public, max-age=31536000',
+            ]);
+        }
+
+        // 2. Fallback للصور القديمة داخل storage/app/public
         $baseDir = realpath(Storage::disk('public')->path(''));
         $targetPath = $baseDir ? realpath($baseDir . DIRECTORY_SEPARATOR . $cleanPath) : false;
-
-        // فحص احتياطي داخل public/uploads إن لم يوجد في storage/app/public
-        if (! $targetPath || ! is_file($targetPath)) {
-            $uploadsBase = realpath(public_path('uploads'));
-            $uploadsTarget = $uploadsBase ? realpath($uploadsBase . DIRECTORY_SEPARATOR . $cleanPath) : false;
-            if ($uploadsBase && $uploadsTarget && str_starts_with($uploadsTarget, $uploadsBase . DIRECTORY_SEPARATOR) && is_file($uploadsTarget)) {
-                return response()->file($uploadsTarget, [
-                    'Cache-Control' => 'public, max-age=31536000',
-                ]);
-            }
-            abort(404);
+        if ($baseDir && $targetPath && str_starts_with($targetPath, $baseDir . DIRECTORY_SEPARATOR) && is_file($targetPath)) {
+            return response()->file($targetPath, [
+                'Cache-Control' => 'public, max-age=31536000',
+            ]);
         }
 
-        if (! $baseDir || ! str_starts_with($targetPath, $baseDir . DIRECTORY_SEPARATOR)) {
-            abort(404);
-        }
-
-        return response()->file($targetPath, [
-            'Cache-Control' => 'public, max-age=31536000',
-        ]);
+        abort(404);
     }
 
     protected function canApplyWatermark(): bool

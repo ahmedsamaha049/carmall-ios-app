@@ -26,6 +26,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
 
   Duration _timeLeft = const Duration(hours: 2, minutes: 45, seconds: 0);
   Timer? _timer;
+  Timer? _pollTimer;
   int _currentImageIndex = 0;
 
   late Map<String, dynamic> _vehicle;
@@ -50,6 +51,9 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     _initData();
     _fetchFreshAuctionDetails();
     _startTimer();
+    _pollTimer = Timer.periodic(const Duration(seconds: 5), (_) {
+      if (mounted) _fetchFreshAuctionDetails();
+    });
     AuctionSoundService.startAmbientMusic();
   }
 
@@ -81,6 +85,10 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
             if (vImgs.isNotEmpty) {
               _carImages = vImgs;
             }
+          }
+          if (a['remaining_seconds'] != null) {
+            final rem = int.tryParse(a['remaining_seconds'].toString()) ?? 0;
+            _timeLeft = rem > 0 ? Duration(seconds: rem) : Duration.zero;
           }
           if (res.data['bids'] is List) {
             _realBids = List<dynamic>.from(res.data['bids']);
@@ -141,6 +149,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
   void dispose() {
     AuctionSoundService.stopAmbientMusic();
     _timer?.cancel();
+    _pollTimer?.cancel();
     _bidController.dispose();
     super.dispose();
   }
@@ -171,13 +180,15 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
     if (!ok || !context.mounted) return;
     final nextMinBid = _currentBid + 2500;
     _bidController.text = nextMinBid.toStringAsFixed(0);
+    String? inlineError;
 
     showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
       builder: (context) {
-        return Container(
+        return StatefulBuilder(
+          builder: (sheetCtx, setSheetState) => Container(
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(context).viewInsets.bottom + 20,
             left: 20,
@@ -245,18 +256,39 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
                   );
                 }).toList(),
               ),
-              const SizedBox(height: 22),
+              if (inlineError != null) ...[
+                const SizedBox(height: 12),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.redAccent.withOpacity(0.55)),
+                  ),
+                  child: Row(
+                    children: [
+                      const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 18),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(inlineError!, style: const TextStyle(color: Colors.redAccent, fontSize: 12.5, fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: 18),
               ElevatedButton(
                 onPressed: () async {
                   final bidAmount = double.tryParse(_bidController.text.trim()) ?? 0;
                   if (bidAmount <= _currentBid) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('يجب أن تكون المزايدة أعلى من السعر الحالي'), backgroundColor: Colors.redAccent),
-                    );
+                    setSheetState(() {
+                      inlineError = 'يجب أن تكون المزايدة أعلى من السعر الحالي (${_currentBid.toStringAsFixed(0)} د.ل)';
+                    });
                     return;
                   }
+                  setSheetState(() => inlineError = null);
 
-                  Navigator.pop(context);
+                  Navigator.pop(sheetCtx);
                   // Post bid to MySQL API
                   try {
                     final auctionId = widget.auctionId ?? widget.auction?['id'] ?? 1;
@@ -292,6 +324,7 @@ class _AuctionDetailScreenState extends State<AuctionDetailScreen> {
               ),
             ],
           ),
+        ),
         );
       },
     );

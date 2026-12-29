@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_helpers.dart';
+import 'wallet_deposit_screen.dart';
 
 class WalletScreen extends StatefulWidget {
   final double initialBalance;
@@ -370,7 +371,15 @@ class _WalletScreenState extends State<WalletScreen> {
                     children: [
                       Expanded(
                         child: ElevatedButton.icon(
-                          onPressed: _showDepositDialog,
+                          onPressed: () async {
+                            final refreshed = await Navigator.push<bool>(
+                              context,
+                              MaterialPageRoute(builder: (_) => const WalletDepositScreen()),
+                            );
+                            if (refreshed == true) {
+                              _fetchWallet();
+                            }
+                          },
                           icon: const Icon(Icons.add_circle_outline, color: Colors.white, size: 18),
                           label: const Text('إيداع رصيد', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
                           style: ElevatedButton.styleFrom(

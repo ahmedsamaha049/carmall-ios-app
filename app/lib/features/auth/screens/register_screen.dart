@@ -91,10 +91,6 @@ class _RegisterScreenState extends State<RegisterScreen> {
         _showError('يرجى إدخال رقم هاتف صحيح');
         return false;
       }
-      if (_otpController.text.trim().length < 4) {
-        _showError('يرجى إدخال رمز التحقق المرسل إليك');
-        return false;
-      }
     } else if (_currentStep == 2) {
       if (_passwordController.text.length < 6) {
         _showError('كلمة المرور يجب ألا تقل عن 6 خانات');
@@ -382,53 +378,26 @@ class _RegisterScreenState extends State<RegisterScreen> {
                 content: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    const Text('التحقق من رقم الهاتف:', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
+                    const Text('أدخل رقم هاتفك للتواصل:', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 14)),
                     const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: TextFormField(
-                            controller: _phoneController,
-                            style: const TextStyle(color: Colors.white),
-                            keyboardType: TextInputType.phone,
-                            decoration: InputDecoration(
-                              filled: true,
-                              fillColor: const Color(0xFF1E232E),
-                              labelText: 'رقم الهاتف',
-                              hintText: '091xxxxxxx',
-                              prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.accent),
-                              border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ElevatedButton(
-                          onPressed: _sendOtp,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: AppColors.accent,
-                            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: const Text('إرسال OTP', style: TextStyle(color: Colors.white, fontSize: 12)),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
                     TextFormField(
-                      controller: _otpController,
-                      style: const TextStyle(color: Colors.white, fontSize: 18, letterSpacing: 4),
-                      keyboardType: TextInputType.number,
+                      controller: _phoneController,
+                      style: const TextStyle(color: Colors.white),
+                      keyboardType: TextInputType.phone,
                       decoration: InputDecoration(
                         filled: true,
                         fillColor: const Color(0xFF1E232E),
-                        labelText: 'رمز التحقق (SMS OTP)',
-                        hintText: '5544',
-                        prefixIcon: const Icon(Icons.verified_user_outlined, color: Colors.greenAccent),
+                        labelText: 'رقم الهاتف',
+                        hintText: '091xxxxxxx',
+                        prefixIcon: const Icon(Icons.phone_outlined, color: AppColors.accent),
                         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                       ),
                     ),
                     const SizedBox(height: 8),
-                    const Text('للتحقق السريع في بيئة التطوير استخدم الرمز: 5544', style: TextStyle(color: Colors.greenAccent, fontSize: 12)),
+                    const Text(
+                      'سيُستخدم هذا الرقم للتواصل معك بشأن إعلاناتك ومزاداتك.',
+                      style: TextStyle(color: Colors.white54, fontSize: 12),
+                    ),
                   ],
                 ),
               ),

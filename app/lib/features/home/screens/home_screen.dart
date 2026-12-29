@@ -3,7 +3,9 @@ import 'package:google_fonts/google_fonts.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/utils/app_helpers.dart';
+import '../../../core/utils/auction_time_helper.dart';
 import '../../../core/widgets/app_cached_image.dart';
+import '../../../core/widgets/app_shimmer.dart';
 import '../../../core/widgets/success_feedback_dialog.dart';
 import '../../auctions/screens/live_auction_room.dart';
 import '../../auctions/screens/auction_detail_screen.dart';
@@ -16,6 +18,8 @@ import '../../../core/widgets/brand_logo_widget.dart';
 import '../../ads/screens/request_offers_screen.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/services/favorites_service.dart';
+import '../../../core/services/push_notification_service.dart';
+import '../../profile/screens/notifications_screen.dart';
 import '../../../core/services/location_service.dart';
 import '../../ads/screens/favorites_screen.dart';
 
@@ -290,42 +294,99 @@ class _HomeScreenState extends State<HomeScreen> {
                       fit: BoxFit.contain,
                     ),
 
-                    // Favorites Button with Real-time Count Badge
-                    ValueListenableBuilder<List<Map<String, dynamic>>>(
-                      valueListenable: FavoritesService.favoritesNotifier,
-                      builder: (context, favorites, _) {
-                        return InkWell(
-                          borderRadius: BorderRadius.circular(12),
-                          onTap: () {
-                            Navigator.push(
-                              context,
-                              MaterialPageRoute(builder: (context) => const FavoritesScreen()),
+                    // Notification 3D Bell + Favorites Row
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ValueListenableBuilder<int>(
+                          valueListenable: PushNotificationService.unreadCountNotifier,
+                          builder: (context, unreadCount, _) {
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onTap: () async {
+                                await Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (context) => const NotificationsScreen()),
+                                );
+                                PushNotificationService.refreshUnreadCount();
+                              },
+                              child: Container(
+                                height: 38,
+                                width: 38,
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceLight,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: AppColors.borderLight, width: 1.0),
+                                ),
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    Image.asset(
+                                      'assets/icons/3d/bell_3d.png',
+                                      width: 24,
+                                      height: 24,
+                                      fit: BoxFit.contain,
+                                      errorBuilder: (_, __, ___) => const Icon(Icons.notifications_rounded, color: AppColors.accent, size: 20),
+                                    ),
+                                    if (unreadCount > 0)
+                                      Positioned(
+                                        top: 3,
+                                        right: 3,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+                                          decoration: const BoxDecoration(
+                                            color: Colors.redAccent,
+                                            shape: BoxShape.circle,
+                                          ),
+                                          child: Text(
+                                            unreadCount > 9 ? '9+' : '$unreadCount',
+                                            style: const TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.bold),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
+                                ),
+                              ),
                             );
                           },
-                          child: Container(
-                            height: 38,
-                            width: 38,
-                            decoration: BoxDecoration(
-                              color: AppColors.surfaceLight,
+                        ),
+                        const SizedBox(width: 6),
+                        // Favorites Button with Real-time Count Badge
+                        ValueListenableBuilder<List<Map<String, dynamic>>>(
+                          valueListenable: FavoritesService.favoritesNotifier,
+                          builder: (context, favorites, _) {
+                            return InkWell(
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: AppColors.borderLight, width: 1.0),
-                            ),
-                            child: Stack(
-                              alignment: Alignment.center,
-                              children: [
-                                const Icon(
-                                  Icons.favorite_rounded,
-                                  color: Colors.redAccent,
-                                  size: 20,
+                              onTap: () {
+                                Navigator.push(
+                                  context,
+                                  MaterialPageRoute(builder: (context) => const FavoritesScreen()),
+                                );
+                              },
+                              child: Container(
+                                height: 38,
+                                width: 38,
+                                decoration: BoxDecoration(
+                                  color: AppColors.surfaceLight,
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: AppColors.borderLight, width: 1.0),
                                 ),
-                                if (favorites.isNotEmpty)
-                                  Positioned(
-                                    top: 4,
-                                    right: 4,
-                                    child: Container(
-                                      padding: const EdgeInsets.all(3),
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.accent,
+                                child: Stack(
+                                  alignment: Alignment.center,
+                                  children: [
+                                    const Icon(
+                                      Icons.favorite_rounded,
+                                      color: Colors.redAccent,
+                                      size: 20,
+                                    ),
+                                    if (favorites.isNotEmpty)
+                                      Positioned(
+                                        top: 4,
+                                        right: 4,
+                                        child: Container(
+                                          padding: const EdgeInsets.all(3),
+                                          decoration: const BoxDecoration(
+                                            color: AppColors.accent,
                                         shape: BoxShape.circle,
                                       ),
                                       constraints: const BoxConstraints(minWidth: 14, minHeight: 14),
@@ -345,6 +406,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           ),
                         );
                       },
+                    ),
+                      ],
                     ),
                   ],
                 ),
@@ -643,12 +706,14 @@ class _HomeScreenState extends State<HomeScreen> {
               SizedBox(
                 height: 145,
                 child: _showrooms.isEmpty
-                    ? Center(
-                        child: Text(
-                          _isLoadingHome ? 'جاري تحميل المعارض...' : 'لا توجد معارض متاحة حالياً',
-                          style: const TextStyle(color: Colors.white54, fontSize: 13),
-                        ),
-                      )
+                    ? (_isLoadingHome
+                        ? const HorizontalCardsShimmer(count: 3, cardWidth: 140, cardHeight: 140)
+                        : const Center(
+                            child: Text(
+                              'لا توجد معارض متاحة حالياً',
+                              style: TextStyle(color: Colors.white54, fontSize: 13),
+                            ),
+                          ))
                     : ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -701,12 +766,14 @@ class _HomeScreenState extends State<HomeScreen> {
               SizedBox(
                 height: 225,
                 child: _rentalVehicles.isEmpty
-                    ? Center(
-                        child: Text(
-                          _isLoadingHome ? 'جاري تحميل سيارات الإيجار...' : 'لا توجد سيارات متاحة للإيجار حالياً',
-                          style: const TextStyle(color: Colors.white54, fontSize: 13),
-                        ),
-                      )
+                    ? (_isLoadingHome
+                        ? const HorizontalCardsShimmer(count: 3, cardWidth: 205, cardHeight: 220)
+                        : const Center(
+                            child: Text(
+                              'لا توجد سيارات متاحة للإيجار حالياً',
+                              style: TextStyle(color: Colors.white54, fontSize: 13),
+                            ),
+                          ))
                     : ListView.separated(
                         scrollDirection: Axis.horizontal,
                         padding: const EdgeInsets.symmetric(horizontal: 16.0),
@@ -733,12 +800,15 @@ class _HomeScreenState extends State<HomeScreen> {
         : _saleVehicles;
 
     if (items.isEmpty) {
-      return SizedBox(
+      if (_isLoadingHome) {
+        return const HorizontalCardsShimmer(count: 3, cardWidth: 210, cardHeight: 225);
+      }
+      return const SizedBox(
         height: 90,
         child: Center(
           child: Text(
-            _isLoadingHome ? 'جاري تحميل أحدث السيارات...' : 'لا توجد سيارات معروضة للبيع حالياً',
-            style: const TextStyle(color: Colors.white54, fontSize: 13),
+            'لا توجد سيارات معروضة للبيع حالياً',
+            style: TextStyle(color: Colors.white54, fontSize: 13),
           ),
         ),
       );
@@ -965,20 +1035,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final currentBid = auction['current_bid'] ?? auction['highest_bid'] ?? auction['start_price'] ?? 0;
     final isLive = auction['status'] == 'live' || auction['is_live'] == true;
 
-    String timeLeft = '00:00:00';
-    if (auction['ends_at'] != null) {
-      try {
-        final diff = DateTime.parse(auction['ends_at'].toString()).difference(DateTime.now());
-        if (diff.isNegative) {
-          timeLeft = 'انتهى';
-        } else {
-          final h = diff.inHours.toString().padLeft(2, '0');
-          final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
-          final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
-          timeLeft = '$h:$m:$s';
-        }
-      } catch (_) {}
-    }
+    final isUpcoming = auction['status'] == 'upcoming' || auction['is_upcoming'] == true;
+    final initialRem = AuctionTimeHelper.initialRemainingFromAuction(auction, isUpcoming: isUpcoming);
 
     return Container(
       decoration: BoxDecoration(
@@ -1048,7 +1106,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         children: [
                           const Icon(Icons.timer, color: Colors.redAccent, size: 16),
                           const SizedBox(width: 4),
-                          Text(timeLeft, style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold)),
+                          LiveAuctionCountdown(
+                            initialDuration: initialRem,
+                            prefix: isUpcoming ? 'يبدأ: ' : '',
+                            finishedText: isUpcoming ? 'بدأ الآن' : 'انتهى',
+                            style: const TextStyle(color: Colors.redAccent, fontWeight: FontWeight.bold),
+                          ),
                         ],
                       ),
                     ),

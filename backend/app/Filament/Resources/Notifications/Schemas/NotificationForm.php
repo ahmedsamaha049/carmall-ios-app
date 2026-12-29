@@ -59,6 +59,7 @@ class NotificationForm
                                     'auction_bell' => '⚡ جرس انطلاق المزاد (Auction Bell)',
                                     'cash_register' => '💰 صوت سداد تأمين (Cash)',
                                     'alert_horn' => '🚨 بوق تنبيهي سريع (Horn)',
+                                    'carmall_alert' => '🎵 نغمة كار مول الأساسية',
                                 ])
                                 ->default('notification_chime')
                                 ->required(),

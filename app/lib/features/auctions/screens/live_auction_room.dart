@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_helpers.dart';
+import '../../../core/utils/auction_time_helper.dart';
 import '../../../core/widgets/app_cached_image.dart';
 import '../../../core/services/session_service.dart';
 import '../../../core/services/auction_sound_service.dart';
@@ -23,7 +24,8 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
     with SingleTickerProviderStateMixin {
   Timer? _timer;
   Timer? _pollTimer;
-  Duration _timeLeft = const Duration(hours: 3, minutes: 42, seconds: 18);
+  Duration _timeLeft = Duration.zero;
+  bool _hasTriggeredEndSync = false;
 
   UserAuctionRole _currentRole = UserAuctionRole.activeBidder;
 
@@ -40,33 +42,7 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
   late AnimationController _pulseController;
   late Animation<double> _pulseAnimation;
 
-  Map<String, dynamic> _vehicle = {
-    'ad_title': 'فورد موستانج GT 5.0 V8 2024',
-    'make': 'فورد',
-    'model': 'موستانج',
-    'year': 2024,
-    'city': 'طرابلس',
-    'mileage': 14000,
-    'transmission': 'أوتوماتيك',
-    'fuel_type': 'بنزين',
-    'condition': 'مستعمل مميز',
-    'regional_specs': 'مواصفات خليجية',
-    'engine_capacity': '5.0L V8',
-    'images': [
-      'assets/images/cars/raptor_front.png',
-      'assets/images/actions/action_sale.jpg',
-      'assets/images/actions/action_auction.jpg',
-    ],
-    'features': [
-      'كاميرا 360°',
-      'حساسات أمامية وخلفية',
-      'مقاعد جلد فاخرة',
-      'شاشة ملاحة 12 بوصة',
-      'مثبت سرعة ذكي',
-      'فرامل طوارئ ABS',
-      'نظام عادم رياضي',
-    ],
-  };
+  Map<String, dynamic> _vehicle = {};
 
   final List<Map<String, dynamic>> _bids = [];
 
@@ -119,15 +95,7 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
       if (a['vehicle'] != null) {
         _vehicle = Map<String, dynamic>.from(a['vehicle']);
       }
-      if (a['ends_at'] != null) {
-        try {
-          final ends = DateTime.parse(a['ends_at']);
-          final diff = ends.difference(DateTime.now());
-          if (!diff.isNegative) {
-            _timeLeft = diff;
-          }
-        } catch (_) {}
-      }
+      _timeLeft = AuctionTimeHelper.initialRemainingFromAuction(Map<String, dynamic>.from(a));
     }
     _fetchRealAuctionDetails();
   }
@@ -171,6 +139,29 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
             _vehicle = Map<String, dynamic>.from(a['vehicle']);
           }
 
+          if (a['remaining_seconds'] != null) {
+            final rem = int.tryParse(a['remaining_seconds'].toString()) ?? 0;
+            final newDur = rem > 0 ? Duration(seconds: rem) : Duration.zero;
+            // إشعار بصري تلقائي عند تفعيل التمديد التلقائي Anti-Sniping
+            if (_timeLeft.inSeconds > 0 && newDur.inSeconds - _timeLeft.inSeconds >= 15) {
+              ScaffoldMessenger.of(context).showSnackBar(
+                SnackBar(
+                  content: const Text('⚡ تم تمديد وقت الحسم تلقائياً بعد آخر مزايدة!'),
+                  backgroundColor: Colors.amber.shade800,
+                  behavior: SnackBarBehavior.floating,
+                  duration: const Duration(seconds: 3),
+                ),
+              );
+            }
+            _timeLeft = newDur;
+            if (rem > 0) {
+              _hasTriggeredEndSync = false;
+              if (_timer == null || !_timer!.isActive) {
+                _startTimer();
+              }
+            }
+          }
+
           if (res.data['bids'] is List) {
             _bids.clear();
             for (var b in res.data['bids']) {
@@ -198,6 +189,7 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
   }
 
   void _startTimer() {
+    _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
       if (_timeLeft.inSeconds > 0) {
         if (mounted) {
@@ -211,6 +203,10 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
       } else {
         _timer?.cancel();
         AuctionSoundService.playAuctionWon();
+        if (!_hasTriggeredEndSync && mounted) {
+          _hasTriggeredEndSync = true;
+          _fetchRealAuctionDetails();
+        }
       }
     });
   }
@@ -234,14 +230,7 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
   }
 
   List<String> _getCarImages() {
-    final imgs = _vehicle['images'];
-    if (imgs is List && imgs.isNotEmpty) {
-      return imgs
-          .map((e) => AppHelpers.resolveMediaUrl(e.toString()))
-          .where((e) => e.isNotEmpty)
-          .toList();
-    }
-    return <String>[];
+    return AppHelpers.getVehicleImages(_vehicle);
   }
 
   void _openFullScreenGallery(int initialIndex) {
@@ -359,9 +348,11 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
     final controller = TextEditingController(
       text: '${(_currentHighestBid + _stepValue).toInt()}',
     );
+    String? inlineError;
     showDialog(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
         backgroundColor: const Color(0xFF1E232E),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Row(
@@ -391,6 +382,11 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
               controller: controller,
               keyboardType: TextInputType.number,
               autofocus: true,
+              onChanged: (_) {
+                if (inlineError != null) {
+                  setDialogState(() => inlineError = null);
+                }
+              },
               style: const TextStyle(
                 color: Colors.white,
                 fontSize: 22,
@@ -419,22 +415,41 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
                 ),
               ),
             ),
-            const SizedBox(height: 20),
+            if (inlineError != null) ...[
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+                decoration: BoxDecoration(
+                  color: Colors.redAccent.withOpacity(0.16),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.redAccent.withOpacity(0.55)),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.warning_amber_rounded, color: Colors.redAccent, size: 18),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        inlineError!,
+                        style: const TextStyle(color: Colors.redAccent, fontSize: 12, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+            const SizedBox(height: 18),
             ElevatedButton(
               onPressed: () {
                 final val = double.tryParse(controller.text);
-                if (val != null && val >= _currentHighestBid + _stepValue) {
+                final minBid = _currentHighestBid + _stepValue;
+                if (val != null && val >= minBid) {
                   Navigator.pop(ctx);
                   _submitBid(val);
                 } else {
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        'يجب أن تكون المزايدة بقيمة ${(_currentHighestBid + _stepValue).toInt()} د.ل على الأقل!',
-                      ),
-                      backgroundColor: Colors.redAccent,
-                    ),
-                  );
+                  setDialogState(() {
+                    inlineError = 'يجب أن تكون المزايدة بقيمة ${minBid.toInt()} د.ل على الأقل!';
+                  });
                 }
               },
               style: ElevatedButton.styleFrom(
@@ -455,6 +470,7 @@ class _LiveAuctionRoomState extends State<LiveAuctionRoom>
             ),
           ],
         ),
+      ),
       ),
     );
   }

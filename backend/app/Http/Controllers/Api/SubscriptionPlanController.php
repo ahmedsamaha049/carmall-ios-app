@@ -51,6 +51,17 @@ class SubscriptionPlanController extends Controller
             return response()->json(['status' => 'error', 'message' => 'يجب تسجيل الدخول للاشتراك'], 401);
         }
 
+        // حصر باقة 450 د.ل (باقة سوبر ذهب للمعارض والشركات) لحسابات المعارض والشركات فقط
+        $isShowroomPlan = $plan->account_type === 'showroom'
+            || $plan->slug === 'showroom_super_gold'
+            || (float) $plan->price >= 450.0;
+        if ($isShowroomPlan && ! in_array($user->account_type, ['showroom', 'admin'], true)) {
+            return response()->json([
+                'status' => 'error',
+                'message' => 'باقة 450 د.ل مخصصة حصرياً لحسابات المعارض والشركات المعتمدة فقط.',
+            ], 403);
+        }
+
         DB::beginTransaction();
         try {
             $wallet = Wallet::where('user_id', $user->id)->lockForUpdate()->first();

@@ -18,6 +18,44 @@ class Showroom extends Model
         'is_active' => 'boolean',
     ];
 
+    protected $appends = ['logo_url'];
+
+    protected static function booted(): void
+    {
+        static::saved(function (Showroom $showroom): void {
+            if ($showroom->logo) {
+                \App\Http\Controllers\Api\MediaController::syncToPublicUploads(
+                    Vehicle::normalizeImagePath($showroom->logo)
+                );
+            }
+        });
+    }
+
+    public function setLogoAttribute($value): void
+    {
+        $this->attributes['logo'] = is_string($value)
+            ? Vehicle::normalizeImagePath($value)
+            : $value;
+    }
+
+    public function getLogoUrlAttribute(): ?string
+    {
+        $rawLogo = $this->attributes['logo'] ?? null;
+        if (! $rawLogo) {
+            return null;
+        }
+        $clean = Vehicle::normalizeImagePath((string) $rawLogo);
+        if (! $clean) {
+            return null;
+        }
+        if (str_starts_with($clean, 'http://') || str_starts_with($clean, 'https://') || str_starts_with($clean, 'assets/')) {
+            return $clean;
+        }
+        $rawUpdatedAt = $this->attributes['updated_at'] ?? null;
+        $version = $rawUpdatedAt ? strtotime((string) $rawUpdatedAt) : null;
+        return \App\Http\Controllers\Api\MediaController::buildPublicUrl($clean, $version);
+    }
+
     public function owner()
     {
         return $this->belongsTo(User::class, 'user_id');

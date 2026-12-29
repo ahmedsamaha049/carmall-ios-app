@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../features/home/screens/home_screen.dart';
 import '../../features/auctions/screens/auctions_screen.dart';
 import '../../features/rentals/screens/rentals_screen.dart';
@@ -9,11 +10,15 @@ import '../../features/rentals/screens/add_rental_screen.dart';
 import '../theme/app_colors.dart';
 import '../services/session_service.dart';
 import '../services/settings_service.dart';
+import '../services/push_notification_service.dart';
 import '../localization/app_translations.dart';
 import '../utils/app_helpers.dart';
 
 class MainScaffold extends StatefulWidget {
   const MainScaffold({super.key});
+
+  /// مُشعر خفيف لتحديث التبويب عند التنقل إليه بدون إعادة بناء التطبيق
+  static final ValueNotifier<int> activeTabNotifier = ValueNotifier<int>(0);
 
   @override
   State<MainScaffold> createState() => _MainScaffoldState();
@@ -21,6 +26,12 @@ class MainScaffold extends StatefulWidget {
 
 class _MainScaffoldState extends State<MainScaffold> {
   int _currentIndex = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    PushNotificationService.refreshUnreadCount();
+  }
 
   final List<Widget> _screens = const [
     HomeScreen(),
@@ -110,26 +121,33 @@ class _MainScaffoldState extends State<MainScaffold> {
           valueListenable: SettingsService.localeNotifier,
           builder: (context, locale, _) {
             return Container(
-              height: 68,
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              height: 74,
+              margin: const EdgeInsets.fromLTRB(14, 0, 14, 10),
               decoration: BoxDecoration(
-                color: AppColors.surfaceDark,
-                borderRadius: BorderRadius.circular(24),
+                color: const Color(0xEE141822),
+                borderRadius: BorderRadius.circular(28),
                 border: Border.all(
-                  color: AppColors.borderLight,
+                  color: Colors.white.withOpacity(0.11),
                   width: 1.0,
                 ),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black.withOpacity(0.42),
+                    blurRadius: 22,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
               child: Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 10),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    _buildNavItem(0, context.tr('nav_home'), Icons.home_outlined, Icons.home_rounded),
-                    _buildNavItem(1, context.tr('nav_auctions'), Icons.gavel_outlined, Icons.gavel_rounded),
+                    _buildNavItem(0, context.tr('nav_home'), 'assets/icons/3d/nav_home_3d.png', Icons.home_rounded),
+                    _buildNavItem(1, context.tr('nav_auctions'), 'assets/icons/3d/nav_auction_3d.png', Icons.gavel_rounded),
                     _buildCenterAddButton(context),
-                    _buildNavItem(2, context.tr('nav_rentals'), Icons.car_rental_outlined, Icons.car_rental_rounded),
-                    _buildNavItem(3, context.tr('nav_profile'), Icons.person_outline_rounded, Icons.person_rounded),
+                    _buildNavItem(2, context.tr('nav_rentals'), 'assets/icons/3d/nav_rental_3d.png', Icons.car_rental_rounded),
+                    _buildNavItem(3, context.tr('nav_profile'), 'assets/icons/3d/nav_profile_3d.png', Icons.person_rounded),
                   ],
                 ),
               ),
@@ -140,37 +158,59 @@ class _MainScaffoldState extends State<MainScaffold> {
     );
   }
 
-  Widget _buildNavItem(int index, String label, IconData unselectedIcon, IconData selectedIcon) {
+  Widget _buildNavItem(int index, String label, String icon3dPath, IconData fallbackIcon) {
     final isSelected = _currentIndex == index;
     return GestureDetector(
-      onTap: () => setState(() => _currentIndex = index),
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() => _currentIndex = index);
+        MainScaffold.activeTabNotifier.value = index;
+      },
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 62,
+        width: 64,
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              height: 3,
-              width: isSelected ? 18 : 0,
+              duration: const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              padding: EdgeInsets.all(isSelected ? 4 : 2),
               decoration: BoxDecoration(
-                color: isSelected ? AppColors.accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(2),
+                color: isSelected ? AppColors.accent.withOpacity(0.16) : Colors.transparent,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: isSelected ? AppColors.accent.withOpacity(0.45) : Colors.transparent,
+                ),
               ),
-            ),
-            const SizedBox(height: 5),
-            Icon(
-              isSelected ? selectedIcon : unselectedIcon,
-              color: isSelected ? AppColors.accent : Colors.white60,
-              size: 23,
+              child: AnimatedScale(
+                duration: const Duration(milliseconds: 220),
+                scale: isSelected ? 1.08 : 0.88,
+                curve: Curves.easeOutBack,
+                child: Opacity(
+                  opacity: isSelected ? 1.0 : 0.62,
+                  child: Image.asset(
+                    icon3dPath,
+                    width: 28,
+                    height: 28,
+                    fit: BoxFit.contain,
+                    errorBuilder: (_, __, ___) => Icon(
+                      fallbackIcon,
+                      color: isSelected ? AppColors.accent : Colors.white60,
+                      size: 24,
+                    ),
+                  ),
+                ),
+              ),
             ),
             const SizedBox(height: 3),
             Text(
               label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: isSelected ? AppColors.accent : Colors.white60,
-                fontSize: 11,
+                fontSize: 10.5,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
               ),
             ),
@@ -182,26 +222,40 @@ class _MainScaffoldState extends State<MainScaffold> {
 
   Widget _buildCenterAddButton(BuildContext context) {
     return GestureDetector(
-      onTap: () => _showCreationActionSheet(context),
+      onTap: () {
+        HapticFeedback.mediumImpact();
+        _showCreationActionSheet(context);
+      },
       behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Container(
-            width: 44,
-            height: 44,
+            width: 48,
+            height: 48,
             decoration: BoxDecoration(
-              color: AppColors.accent,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFF6B2B), Color(0xFFFFB347)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               shape: BoxShape.circle,
               border: Border.all(
-                color: Colors.white.withOpacity(0.18),
+                color: Colors.white.withOpacity(0.32),
                 width: 1.5,
               ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.accent.withOpacity(0.45),
+                  blurRadius: 14,
+                  offset: const Offset(0, 4),
+                ),
+              ],
             ),
             child: const Icon(
               Icons.add_rounded,
               color: Colors.white,
-              size: 26,
+              size: 28,
             ),
           ),
           const SizedBox(height: 2),
@@ -302,7 +356,7 @@ class _CreationActionModalState extends State<_CreationActionModal> with SingleT
             _buildCircularActionCard(
               title: context.tr('add_car_sale'),
               subtitle: context.tr('add_car_sale_desc'),
-              imagePath: 'assets/images/actions/action_sale.jpg',
+              imagePath: 'assets/icons/3d/deal_sale_3d.png',
               icon: Icons.directions_car_filled_rounded,
               accentColor: AppColors.accent,
               onTap: () {
@@ -320,7 +374,7 @@ class _CreationActionModalState extends State<_CreationActionModal> with SingleT
             _buildCircularActionCard(
               title: context.tr('create_auction'),
               subtitle: context.tr('create_auction_desc'),
-              imagePath: 'assets/images/actions/action_auction.jpg',
+              imagePath: 'assets/icons/3d/deal_auction_3d.png',
               icon: Icons.gavel_rounded,
               accentColor: const Color(0xFFFF453A),
               onTap: () {
@@ -338,7 +392,7 @@ class _CreationActionModalState extends State<_CreationActionModal> with SingleT
             _buildCircularActionCard(
               title: context.tr('add_rental'),
               subtitle: context.tr('add_rental_desc'),
-              imagePath: 'assets/images/actions/action_rental.jpg',
+              imagePath: 'assets/icons/3d/deal_rental_3d.png',
               icon: Icons.key_rounded,
               accentColor: const Color(0xFF30D158),
               onTap: () {

@@ -7,6 +7,7 @@ import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_helpers.dart';
 import '../../../core/widgets/brand_logo_widget.dart';
 import '../../../core/widgets/success_feedback_dialog.dart';
+import '../../../core/widgets/interactive_stepper.dart';
 import '../../../core/widgets/vehicle_images_picker_widget.dart';
 
 class AddAdScreen extends StatefulWidget {
@@ -94,7 +95,7 @@ class _AddAdScreenState extends State<AddAdScreen> {
   // خاص بالشاحنات والمعدات
   String? _selectedTruckType;
   String? _selectedEquipmentType;
-  List<String> _equipmentTypes = MachineryTrucksConstants.equipmentTypes;
+  final List<String> _equipmentTypes = MachineryTrucksConstants.equipmentTypes;
   
   bool _isLoadingData = true;
 
@@ -413,49 +414,23 @@ class _AddAdScreenState extends State<AddAdScreen> {
   // --- UI Builders ---
 
   Widget _buildStepIndicator() {
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
-      child: Row(
-        children: List.generate(_totalSteps, (index) {
-          final isCompleted = index < _currentStep;
-          final isActive = index == _currentStep;
-          
-          return Expanded(
-            child: Row(
-              children: [
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: isActive || isCompleted ? AppColors.accent : const Color(0xFF2C313C),
-                  ),
-                  child: Center(
-                    child: isCompleted
-                        ? const Icon(Icons.check, color: Colors.white, size: 14)
-                        : Text(
-                            '${index + 1}',
-                            style: TextStyle(
-                              color: isActive || isCompleted ? Colors.white : Colors.white54,
-                              fontWeight: FontWeight.bold,
-                              fontSize: 12,
-                            ),
-                          ),
-                  ),
-                ),
-                if (index < _totalSteps - 1)
-                  Expanded(
-                    child: Container(
-                      height: 2,
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      color: isCompleted ? AppColors.accent : const Color(0xFF2C313C),
-                    ),
-                  ),
-              ],
-            ),
-          );
-        }),
-      ),
+    const stepItems = [
+      StepMeta(label: 'القسم', icon: Icons.category_rounded),
+      StepMeta(label: 'الأساسية', icon: Icons.directions_car_rounded),
+      StepMeta(label: 'المواصفات', icon: Icons.tune_rounded),
+      StepMeta(label: 'المميزات', icon: Icons.auto_awesome_rounded),
+      StepMeta(label: 'السعر', icon: Icons.payments_rounded),
+      StepMeta(label: 'الصور', icon: Icons.photo_library_rounded),
+    ];
+
+    return InteractiveLuxuryStepper(
+      currentStep: _currentStep,
+      steps: stepItems,
+      onStepTapped: (index) {
+        if (index <= _currentStep) {
+          setState(() => _currentStep = index);
+        }
+      },
     );
   }
 

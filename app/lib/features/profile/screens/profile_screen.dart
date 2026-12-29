@@ -12,6 +12,8 @@ import 'my_ads_screen.dart';
 import 'notifications_screen.dart';
 import '../../auctions/screens/my_auctions_screen.dart';
 import '../../ads/screens/favorites_screen.dart';
+import '../../rentals/screens/my_rentals_screen.dart';
+import '../../../core/services/push_notification_service.dart';
 import '../../../core/services/settings_service.dart';
 import '../../../core/localization/app_translations.dart';
 import '../../../core/widgets/app_cached_image.dart';
@@ -505,10 +507,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               icon: Icons.chat_bubble_outline_rounded,
               color: Colors.greenAccent,
               title: 'محادثة مباشرة عبر واتساب',
-              subtitle: '+218 91 000 0000',
+              subtitle: SettingsService.supportPhoneNotifier.value,
               onTap: () {
                 Navigator.pop(ctx);
-                AppHelpers.openWhatsApp(context, '+218910000000', message: 'مرحباً فريق دعم كار مول', requireLogin: false);
+                AppHelpers.openWhatsApp(context, SettingsService.supportWhatsappNotifier.value, message: 'مرحباً فريق دعم كار مول', requireLogin: false);
               },
             ),
             const SizedBox(height: 10),
@@ -516,10 +518,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
               icon: Icons.phone_in_talk_outlined,
               color: AppColors.accent,
               title: 'الاتصال بالخط الساخن المباشر',
-              subtitle: '1800 - CARMALL',
+              subtitle: SettingsService.supportPhoneNotifier.value,
               onTap: () {
                 Navigator.pop(ctx);
-                AppHelpers.callPhone(context, '18002276255', requireLogin: false);
+                AppHelpers.callPhone(context, SettingsService.supportPhoneNotifier.value, requireLogin: false);
               },
             ),
             const SizedBox(height: 10),
@@ -1345,6 +1347,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                           );
                         },
                       ),
+                      const Divider(color: AppColors.borderLight),
+                      _buildOptionTile(
+                        icon: Icons.car_rental_rounded,
+                        title: 'حجوزات الإيجار الخاصة بي',
+                        color: const Color(0xFF30D158),
+                        onTap: () async {
+                          final ok = await AppHelpers.requireAuth(context, actionName: 'عرض حجوزات الإيجار');
+                          if (!ok || !context.mounted) return;
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(builder: (context) => const MyRentalsScreen()),
+                          );
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -1366,6 +1382,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     title: 'تغيير كلمة المرور',
                     onTap: _showChangePasswordDialog,
                   ),
+                  const Divider(color: AppColors.borderLight),
+                  _buildOptionTile(
+                    icon: Icons.music_note_rounded,
+                    title: 'نغمة الإشعارات والتنبيهات',
+                    onTap: _showNotificationSoundSheet,
+                  ),
+                  if (_user?['account_type'] == 'showroom' || _user?['account_type'] == 'admin') ...[
+                    const Divider(color: AppColors.borderLight),
+                    _buildOptionTile(
+                      icon: Icons.storefront_rounded,
+                      title: 'إدارة المعرض وشعار المعرض',
+                      onTap: _showManageShowroomSheet,
+                    ),
+                  ],
                   const Divider(color: AppColors.borderLight),
                   _buildOptionTile(
                     icon: Icons.notifications_none_rounded,
@@ -1460,6 +1490,196 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 ),
                 const SizedBox(height: 2),
                 Text(label, style: const TextStyle(color: Colors.white54, fontSize: 11)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showNotificationSoundSheet() {
+    const sounds = [
+      {'key': 'notification_chime', 'label': 'نغمة رنين فاخرة (Chime)'},
+      {'key': 'auction_bell', 'label': 'جرس انطلاق المزاد (Auction Bell)'},
+      {'key': 'cash_register', 'label': 'صوت سداد تأمين (Cash)'},
+      {'key': 'alert_horn', 'label': 'بوق تنبيهي سريع (Horn)'},
+      {'key': 'carmall_alert', 'label': 'نغمة كار مول الأساسية'},
+    ];
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: AppColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => SafeArea(
+        child: ValueListenableBuilder<String>(
+          valueListenable: SettingsService.notificationSoundNotifier,
+          builder: (_, current, __) => Padding(
+            padding: const EdgeInsets.all(20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'اختيار نغمة الإشعارات والتنبيهات',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 12),
+                ...sounds.map((s) {
+                  final selected = current == s['key'];
+                  return ListTile(
+                    leading: Icon(
+                      selected ? Icons.radio_button_checked_rounded : Icons.radio_button_off_rounded,
+                      color: selected ? AppColors.accent : Colors.white54,
+                    ),
+                    title: Text(s['label']!, style: const TextStyle(color: Colors.white, fontSize: 14)),
+                    trailing: IconButton(
+                      icon: const Icon(Icons.play_circle_outline_rounded, color: AppColors.accent),
+                      onPressed: () => PushNotificationService.previewSound(s['key']!),
+                    ),
+                    onTap: () async {
+                      await PushNotificationService.previewSound(s['key']!);
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          SnackBar(content: Text('تم تعيين نغمة الإشعارات: ${s['label']}'), backgroundColor: Colors.green[700]),
+                        );
+                      }
+                    },
+                  );
+                }),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _showManageShowroomSheet() async {
+    Map<String, dynamic>? showroom;
+    try {
+      final res = await ApiClient.get('/my-showroom');
+      if (res.statusCode == 200 && res.data['data'] is Map) {
+        showroom = Map<String, dynamic>.from(res.data['data'] as Map);
+      }
+    } catch (_) {}
+
+    if (!mounted) return;
+    final nameCtrl = TextEditingController(text: showroom?['name']?.toString() ?? _user?['name']?.toString() ?? '');
+    final descCtrl = TextEditingController(text: showroom?['description']?.toString() ?? '');
+    String currentLogo = AppHelpers.resolveMediaUrl(showroom?['logo_url'] ?? showroom?['logo']);
+    XFile? pickedLogo;
+    bool saving = false;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: AppColors.surfaceElevated,
+      shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => SafeArea(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20, 20, 20, MediaQuery.of(ctx).viewInsets.bottom + 20),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const Text(
+                  'إدارة المعرض وشعار المعرض',
+                  style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 14),
+                Center(
+                  child: GestureDetector(
+                    onTap: () async {
+                      final f = await AppHelpers.pickSingleImage(source: ImageSource.gallery);
+                      if (f != null) {
+                        setSheetState(() => pickedLogo = f);
+                      }
+                    },
+                    child: Stack(
+                      alignment: Alignment.bottomRight,
+                      children: [
+                        Container(
+                          width: 90,
+                          height: 90,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: AppColors.surfaceDark,
+                            border: Border.all(color: AppColors.accent, width: 2),
+                          ),
+                          child: ClipOval(
+                            child: pickedLogo != null
+                                ? const Icon(Icons.check_circle_rounded, color: Colors.greenAccent, size: 42)
+                                : (currentLogo.isNotEmpty
+                                    ? AppCachedImage(imageUrl: currentLogo, width: 90, height: 90, fit: BoxFit.cover)
+                                    : const Icon(Icons.storefront_rounded, color: AppColors.accent, size: 40)),
+                          ),
+                        ),
+                        Container(
+                          padding: const EdgeInsets.all(5),
+                          decoration: const BoxDecoration(color: AppColors.accent, shape: BoxShape.circle),
+                          child: const Icon(Icons.camera_alt_rounded, color: Colors.white, size: 15),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: nameCtrl,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'اسم المعرض', labelStyle: TextStyle(color: Colors.white70)),
+                ),
+                const SizedBox(height: 10),
+                TextField(
+                  controller: descCtrl,
+                  maxLines: 2,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: const InputDecoration(labelText: 'نبذة عن المعرض', labelStyle: TextStyle(color: Colors.white70)),
+                ),
+                const SizedBox(height: 18),
+                ElevatedButton(
+                  onPressed: saving
+                      ? null
+                      : () async {
+                          setSheetState(() => saving = true);
+                          try {
+                            final map = <String, dynamic>{
+                              'name': nameCtrl.text.trim(),
+                              'description': descCtrl.text.trim(),
+                            };
+                            if (pickedLogo != null) {
+                              map['logo'] = await MultipartFile.fromFile(pickedLogo!.path, filename: pickedLogo!.name);
+                            }
+                            final res = await ApiClient.post('/my-showroom', data: FormData.fromMap(map));
+                            if (res.statusCode == 200 && mounted) {
+                              Navigator.pop(ctx);
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                const SnackBar(content: Text('تم تحديث بيانات وشعار المعرض بنجاح!'), backgroundColor: Colors.green),
+                              );
+                            }
+                          } catch (e) {
+                            setSheetState(() => saving = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(content: Text(AppHelpers.extractErrorMessage(e)), backgroundColor: Colors.redAccent),
+                              );
+                            }
+                          }
+                        },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.accent,
+                    minimumSize: const Size(double.infinity, 48),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                  ),
+                  child: saving
+                      ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2))
+                      : const Text('حفظ بيانات وشعار المعرض', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+                ),
               ],
             ),
           ),

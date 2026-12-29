@@ -3,6 +3,7 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_helpers.dart';
 import '../../../core/services/session_service.dart';
+import '../../../core/services/push_notification_service.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -28,8 +29,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final response = await ApiClient.get(endpoint);
 
       if (response.statusCode == 200 && response.data['data'] != null && mounted) {
+        final list = response.data['data'] as List;
+        if (token != null) {
+          PushNotificationService.unreadCountNotifier.value =
+              list.where((n) => n['is_read'] != true && n['is_read'] != 1).length;
+        }
         setState(() {
-          _notifications = response.data['data'];
+          _notifications = list;
           _isLoading = false;
         });
         return;
@@ -54,6 +60,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
       final token = await SessionService.getToken();
       if (token != null) {
         await ApiClient.post('/notifications/read-all');
+        PushNotificationService.unreadCountNotifier.value = 0;
       }
       if (mounted) {
         setState(() {

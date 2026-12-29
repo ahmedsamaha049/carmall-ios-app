@@ -40,6 +40,20 @@ class RentalController extends Controller
             $query->where('daily_rent_price', '<=', (float) $request->max_daily_price);
         }
 
+        // استبعاد السيارات المحجوزة في الفترة الزمنية المختارة
+        if ($request->filled('start_date') && $request->filled('end_date')) {
+            $start = Carbon::parse($request->start_date)->toDateString();
+            $end = Carbon::parse($request->end_date)->toDateString();
+            $busyIds = Rental::whereIn('status', ['pending', 'active'])
+                ->where('start_date', '<=', $end)
+                ->where('end_date', '>=', $start)
+                ->pluck('vehicle_id')
+                ->unique();
+            if ($busyIds->isNotEmpty()) {
+                $query->whereNotIn('id', $busyIds);
+            }
+        }
+
         $perPage = (int) $request->get('per_page', 20);
         $paginated = $query->latest()->paginate($perPage);
 

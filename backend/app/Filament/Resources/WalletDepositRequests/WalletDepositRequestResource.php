@@ -11,6 +11,7 @@ use BackedEnum;
 use Filament\Actions\Action;
 use Filament\Notifications\Notification;
 use Filament\Resources\Resource;
+use Filament\Tables\Columns\ImageColumn;
 use Filament\Tables\Columns\TextColumn;
 use Filament\Tables\Filters\SelectFilter;
 use Filament\Tables\Table;
@@ -48,6 +49,13 @@ class WalletDepositRequestResource extends Resource
                 TextColumn::make('amount')->label('المبلغ')->money('lyd')->color('success')->weight('bold'),
                 TextColumn::make('payment_method')->label('الطريقة'),
                 TextColumn::make('reference_number')->label('رقم الإيصال / المرجع')->searchable(),
+                ImageColumn::make('receipt_image')
+                    ->label('صورة الإيصال')
+                    ->disk('uploads')
+                    ->square()
+                    ->size(48)
+                    ->url(fn (WalletDepositRequest $record): ?string => $record->receipt_image_url)
+                    ->openUrlInNewTab(),
                 TextColumn::make('status')
                     ->label('الحالة')
                     ->badge()

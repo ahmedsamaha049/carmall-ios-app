@@ -23,6 +23,7 @@ class _RentalDetailsScreenState extends State<RentalDetailsScreen> {
   late double _dailyPrice;
   late String _imageUrl;
   List<String> _images = [];
+  List<dynamic> _bookedRanges = [];
   int _currentImage = 0;
 
   @override
@@ -67,6 +68,9 @@ class _RentalDetailsScreenState extends State<RentalDetailsScreen> {
       if (res.statusCode == 200 && res.data['data'] is Map && mounted) {
         setState(() {
           _applyRentalData(Map<String, dynamic>.from(res.data['data'] as Map));
+          if (res.data['booked_ranges'] is List) {
+            _bookedRanges = List<dynamic>.from(res.data['booked_ranges']);
+          }
         });
       }
     } catch (_) {}
@@ -195,6 +199,39 @@ class _RentalDetailsScreenState extends State<RentalDetailsScreen> {
                           ),
                         ],
                       ),
+                      if (_bookedRanges.isNotEmpty) ...[
+                        const SizedBox(height: 12),
+                        Container(
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: Colors.amber.withOpacity(0.1),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: Colors.amber.withOpacity(0.35)),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Row(
+                                children: [
+                                  Icon(Icons.event_busy_rounded, color: Colors.amber, size: 15),
+                                  SizedBox(width: 6),
+                                  Text('الفترات المحجوزة مسبقاً:', style: TextStyle(color: Colors.amber, fontSize: 12, fontWeight: FontWeight.bold)),
+                                ],
+                              ),
+                              const SizedBox(height: 4),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 4,
+                                children: _bookedRanges.map((r) {
+                                  final s = (r['start_date'] ?? '').toString().split('T').first;
+                                  final e = (r['end_date'] ?? '').toString().split('T').first;
+                                  return Text('$s ← $e', style: const TextStyle(color: Colors.white70, fontSize: 11));
+                                }).toList(),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
                       const SizedBox(height: 14),
                       Text(
                         'المدة: $days أيام • الإجمالي التقديري: ${total.toStringAsFixed(0)} د.ل',
@@ -316,15 +353,70 @@ class _RentalDetailsScreenState extends State<RentalDetailsScreen> {
                         gradient: LinearGradient(
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
+                          stops: const [0.0, 0.72, 1.0],
                           colors: [
                             Colors.transparent,
-                            AppColors.backgroundDark.withOpacity(0.8),
-                            AppColors.backgroundDark,
+                            Colors.transparent,
+                            AppColors.backgroundDark.withOpacity(0.62),
                           ],
                         ),
                       ),
                     ),
                   ),
+                  if (_images.isNotEmpty)
+                    Positioned(
+                      bottom: 16,
+                      right: 16,
+                      child: GestureDetector(
+                        onTap: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (ctx) => Scaffold(
+                                backgroundColor: Colors.black,
+                                appBar: AppBar(
+                                  backgroundColor: Colors.black,
+                                  iconTheme: const IconThemeData(color: Colors.white),
+                                  title: Text('${_images.length} صور', style: const TextStyle(color: Colors.white)),
+                                  centerTitle: true,
+                                ),
+                                body: PageView.builder(
+                                  controller: PageController(initialPage: _currentImage),
+                                  itemCount: _images.length,
+                                  itemBuilder: (_, idx) => InteractiveViewer(
+                                    minScale: 1.0,
+                                    maxScale: 4.0,
+                                    child: Center(
+                                      child: AppCachedImage(
+                                        imageUrl: _images[idx],
+                                        fit: BoxFit.contain,
+                                        showWatermark: true,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          decoration: BoxDecoration(
+                            color: Colors.black.withOpacity(0.65),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: Colors.white24),
+                          ),
+                          child: const Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.photo_library_outlined, color: Colors.white, size: 15),
+                              SizedBox(width: 6),
+                              Text('تصفح الصور', style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
                   if (_images.length > 1)
                     Positioned(
                       bottom: 16,

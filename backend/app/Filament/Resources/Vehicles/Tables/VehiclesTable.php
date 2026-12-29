@@ -25,7 +25,7 @@ class VehiclesTable
             ->columns([
                 ImageColumn::make('images')
                     ->label('الصورة')
-                    ->disk('public')
+                    ->disk('uploads')
                     ->circular()
                     ->stacked()
                     ->limit(1),
@@ -55,7 +55,11 @@ class VehiclesTable
 
                 TextColumn::make('price')
                     ->label('السعر')
-                    ->money('LYD')
+                    ->formatStateUsing(fn ($state, Vehicle $record): string => number_format((float) $state, 0) . ' ' . match ($record->currency ?? 'LYD') {
+                        'USD' => '$',
+                        'EUR' => '€',
+                        default => 'د.ل',
+                    })
                     ->sortable()
                     ->weight('bold')
                     ->color('success'),

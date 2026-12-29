@@ -198,11 +198,12 @@ class AuctionService
 
             $auction->current_bid = $amount;
 
-            // Anti-Sniping: إذا تبقى أقل من 120 ثانية على الانتهاء، يتم التمديد دقيقتين من الآن
+            // Anti-Sniping: تمديد تلقائي من الإعدادات (الافتراضي دقيقتان) بعد آخر مزايدة في مرحلة الحسم
+            $snipingSeconds = max(30, (int) \App\Models\AppSetting::getValue('auction_sniping_seconds', '120'));
             $endsAt = Carbon::parse($auction->ends_at);
             $secondsRemaining = $now->diffInSeconds($endsAt, false);
-            if ($secondsRemaining > 0 && $secondsRemaining < 120) {
-                $auction->ends_at = $now->copy()->addMinutes(2);
+            if ($secondsRemaining > 0 && $secondsRemaining < $snipingSeconds) {
+                $auction->ends_at = $now->copy()->addSeconds($snipingSeconds);
             }
 
             $auction->save();

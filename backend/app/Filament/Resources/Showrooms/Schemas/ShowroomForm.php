@@ -22,8 +22,11 @@ class ShowroomForm
                         FileUpload::make('logo')
                             ->label('شعار المعرض')
                             ->image()
-                            ->disk('public')
+                            ->disk('uploads')
                             ->directory('showrooms')
+                            ->visibility('public')
+                            ->openable()
+                            ->downloadable()
                             ->columnSpanFull(),
 
                         Grid::make(2)->schema([

@@ -3,7 +3,9 @@ import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_helpers.dart';
 import '../../../core/widgets/app_cached_image.dart';
+import '../../../core/widgets/app_shimmer.dart';
 import '../../../core/widgets/brand_logo_widget.dart';
+import '../../../core/widgets/main_scaffold.dart';
 import 'rental_details_screen.dart';
 import 'add_rental_screen.dart';
 
@@ -22,15 +24,33 @@ class _RentalsScreenState extends State<RentalsScreen> {
   bool _isBooking = false;
   List<dynamic> _rentalCars = [];
 
+  void _onTabChanged() {
+    if (MainScaffold.activeTabNotifier.value == 2 && mounted) {
+      _fetchRentalCars();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _fetchRentalCars();
+    MainScaffold.activeTabNotifier.addListener(_onTabChanged);
+  }
+
+  @override
+  void dispose() {
+    MainScaffold.activeTabNotifier.removeListener(_onTabChanged);
+    super.dispose();
   }
 
   Future<void> _fetchRentalCars() async {
     try {
-      final response = await ApiClient.get('/rentals');
+      final params = <String, dynamic>{};
+      if (_pickupDate != null && _returnDate != null) {
+        params['start_date'] = _pickupDate!.toIso8601String().split('T').first;
+        params['end_date'] = _returnDate!.toIso8601String().split('T').first;
+      }
+      final response = await ApiClient.get('/rentals', queryParameters: params);
       if (response.statusCode == 200 && response.data['data'] != null && mounted) {
         setState(() {
           _rentalCars = response.data['data'];
@@ -99,7 +119,9 @@ class _RentalsScreenState extends State<RentalsScreen> {
         setState(() {
           _pickupDate = pickedStart;
           _returnDate = pickedEnd;
+          _isLoading = true;
         });
+        _fetchRentalCars();
       }
     }
   }
@@ -230,9 +252,17 @@ class _RentalsScreenState extends State<RentalsScreen> {
                 const SizedBox(height: 16),
 
                 if (_isLoading)
-                  const Padding(
-                    padding: EdgeInsets.all(40.0),
-                    child: Center(child: CircularProgressIndicator(color: AppColors.accent)),
+                  GridView.builder(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      childAspectRatio: 0.78,
+                    ),
+                    itemCount: 4,
+                    itemBuilder: (_, __) => const ShimmerBox(width: double.infinity, height: 180, radius: 16),
                   )
                 else
                   GridView.builder(

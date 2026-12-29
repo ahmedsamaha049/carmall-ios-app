@@ -20,6 +20,7 @@ class ShowroomsTable
             ->columns([
                 ImageColumn::make('logo')
                     ->label('الشعار')
+                    ->disk('uploads')
                     ->circular(),
                 TextColumn::make('name')
                     ->label('اسم المعرض')

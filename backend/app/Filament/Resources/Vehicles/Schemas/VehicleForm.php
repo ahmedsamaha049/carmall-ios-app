@@ -97,7 +97,7 @@ class VehicleForm
                             ->image()
                             ->multiple()
                             ->maxFiles(15)
-                            ->disk('public')
+                            ->disk('uploads')
                             ->directory('vehicles')
                             ->visibility('public')
                             ->reorderable()
@@ -108,20 +108,31 @@ class VehicleForm
 
                 Section::make('الأسعار ونوع العرض')
                     ->schema([
-                        Grid::make(3)->schema([
+                        Grid::make(4)->schema([
                             TextInput::make('price')
-                                ->label('سعر البيع (دينار)')
+                                ->label('سعر البيع')
                                 ->numeric()
-                                ->prefix('LYD')
+                                ->required(),
+
+                            Select::make('currency')
+                                ->label('العملة')
+                                ->options([
+                                    'LYD' => 'دينار ليبي (د.ل)',
+                                    'USD' => 'دولار أمريكي ($)',
+                                    'EUR' => 'يورو (€)',
+                                ])
+                                ->default('LYD')
                                 ->required(),
 
                             Toggle::make('is_for_rent')
-                                ->label('متاحة للإيجار؟')
-                                ->live(),
+                                ->label('متاحة للإيجار فقط؟')
+                                ->live()
+                                ->afterStateUpdated(fn (callable $set, $state) => $state ? $set('is_auction', false) : null),
 
                             Toggle::make('is_auction')
                                 ->label('مخصصة للمزاد؟')
-                                ->live(),
+                                ->live()
+                                ->afterStateUpdated(fn (callable $set, $state) => $state ? $set('is_for_rent', false) : null),
                         ]),
 
                         TextInput::make('daily_rent_price')

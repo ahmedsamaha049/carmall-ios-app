@@ -7,7 +7,7 @@ use Illuminate\Database\Eloquent\Model;
 class Vehicle extends Model
 {
     protected $fillable = [
-        'user_id', 'showroom_id', 'category_id', 'make', 'model', 'year', 'price', 
+        'user_id', 'showroom_id', 'category_id', 'make', 'model', 'year', 'price', 'currency', 
         'mileage', 'condition', 'status', 'description', 'images', 
         'is_for_rent', 'daily_rent_price', 'body_type', 'exterior_color', 
         'interior_color', 'engine_capacity', 'fuel_type', 'transmission', 

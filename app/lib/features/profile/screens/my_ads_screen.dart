@@ -1,8 +1,10 @@
 import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/services/settings_service.dart';
 import '../../../core/utils/app_helpers.dart';
 import '../../../core/widgets/app_cached_image.dart';
+import '../../../core/widgets/app_shimmer.dart';
 import '../../ads/screens/add_ad_screen.dart';
 import '../../ads/screens/ad_details_screen.dart';
 
@@ -43,6 +45,68 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
     }
     if (mounted) {
       setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _confirmAndDeleteAd(Map<String, dynamic> ad) async {
+    final title = (ad['ad_title'] ?? ad['title'] ?? '${ad['make'] ?? ''} ${ad['model'] ?? ''}').toString();
+    final imageUrl = AppHelpers.getFirstVehicleImage(ad);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: AppColors.surfaceElevated,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(22),
+          side: const BorderSide(color: AppColors.borderLight),
+        ),
+        title: const Row(
+          children: [
+            Icon(Icons.delete_forever_rounded, color: Colors.redAccent, size: 26),
+            SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'تأكيد حذف الإعلان',
+                style: TextStyle(color: Colors.white, fontSize: 17, fontWeight: FontWeight.bold),
+              ),
+            ),
+          ],
+        ),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (imageUrl.isNotEmpty) ...[
+              ClipRRect(
+                borderRadius: BorderRadius.circular(12),
+                child: AppCachedImage(imageUrl: imageUrl, height: 110, width: double.infinity, fit: BoxFit.cover),
+              ),
+              const SizedBox(height: 12),
+            ],
+            Text(
+              'هل أنت متأكد من حذف إعلان «$title» نهائياً؟\nلا يمكن التراجع عن هذا الإجراء بعد التأكيد.',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white70, fontSize: 13.5, height: 1.55),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('إلغاء', style: TextStyle(color: Colors.white60)),
+          ),
+          ElevatedButton.icon(
+            onPressed: () => Navigator.pop(ctx, true),
+            icon: const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 18),
+            label: const Text('نعم، احذف الإعلان', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+            ),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true) {
+      await _deleteAd(ad['id']);
     }
   }
 
@@ -90,7 +154,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
         ],
       ),
       body: _isLoading
-          ? const Center(child: CircularProgressIndicator(color: AppColors.accent))
+          ? const VerticalListShimmer(count: 5, itemHeight: 108)
           : _myAds.isEmpty
               ? Center(
                   child: Column(
@@ -135,7 +199,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
                           : (isPending ? Colors.orangeAccent : (isRejected ? Colors.redAccent : Colors.greenAccent));
                       final title = (ad['ad_title'] ?? ad['title'] ?? '${ad['make'] ?? ''} ${ad['model'] ?? ''}').toString();
                       final priceVal = ad['sale_price'] ?? ad['daily_rent_price'] ?? ad['price'] ?? 0;
-                      final priceText = '$priceVal د.ل';
+                      final priceText = '$priceVal ${SettingsService.currencySymbol(ad['currency']?.toString())}';
                       final views = ad['views_count'] ?? ad['views'] ?? 0;
                       final createdAt = (ad['created_at'] ?? '').toString().split('T').first;
                       final imageUrl = AppHelpers.getFirstVehicleImage(ad);
@@ -236,7 +300,7 @@ class _MyAdsScreenState extends State<MyAdsScreen> {
                                 IconButton(
                                   icon: const Icon(Icons.delete_outline_rounded, color: Colors.redAccent, size: 20),
                                   tooltip: 'حذف الإعلان',
-                                  onPressed: () => _deleteAd(ad['id']),
+                                  onPressed: () => _confirmAndDeleteAd(ad),
                                 ),
                               ],
                             ),

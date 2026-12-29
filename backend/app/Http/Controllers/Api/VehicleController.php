@@ -21,10 +21,13 @@ class VehicleController extends Controller
             if ($type === 'auction' || $type === 'مزاد') {
                 $query->where('is_auction', true);
             } elseif ($type === 'rental' || $type === 'إيجار' || $type === 'ايجار') {
-                $query->where('is_for_rent', true);
+                $query->where('is_for_rent', true)->where('is_auction', false);
             } elseif ($type === 'sale' || $type === 'بيع' || $type === 'للبيع') {
                 $query->where('is_auction', false)->where('is_for_rent', false);
             }
+        } else {
+            // افتراضياً في قوائم البيع العامة: استبعاد سيارات الإيجار والمزادات لمنع التداخل
+            $query->where('is_for_rent', false)->where('is_auction', false);
         }
 
         if ($request->filled('make') || $request->filled('brand')) {
@@ -132,6 +135,7 @@ class VehicleController extends Controller
             'model' => 'required|string|max:100',
             'year' => 'required|integer|min:1950|max:' . (date('Y') + 2),
             'price' => 'nullable|numeric|min:0',
+            'currency' => 'nullable|string|in:LYD,USD,EUR',
             'daily_rent_price' => 'nullable|numeric|min:0',
             'is_for_rent' => 'nullable|boolean',
             'is_auction' => 'nullable|boolean',
@@ -166,6 +170,10 @@ class VehicleController extends Controller
         $user = $request->user();
         $validated['user_id'] = $user->id;
         $validated['showroom_id'] = $user->showroom?->id;
+        $validated['currency'] = $validated['currency'] ?? 'LYD';
+        if (! empty($validated['is_for_rent'])) {
+            $validated['is_auction'] = false;
+        }
         $isAdmin = $user->account_type === 'admin';
         $validated['status'] = $isAdmin ? 'available' : 'pending';
 
@@ -243,6 +251,7 @@ class VehicleController extends Controller
             'model' => 'sometimes|string|max:100',
             'year' => 'sometimes|integer|min:1950|max:' . (date('Y') + 2),
             'price' => 'sometimes|numeric|min:0',
+            'currency' => 'sometimes|string|in:LYD,USD,EUR',
             'daily_rent_price' => 'sometimes|nullable|numeric|min:0',
             'status' => 'sometimes|string|in:available,sold,rented',
             'description' => 'sometimes|nullable|string|max:5000',

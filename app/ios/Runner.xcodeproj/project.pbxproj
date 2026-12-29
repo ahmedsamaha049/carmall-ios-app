@@ -17,6 +17,11 @@
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
 		A1B2C3D62DC9AD7400C4905E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = A1B2C3D42DC9AD7400C4905E /* PrivacyInfo.xcprivacy */; };
+		C1A100012DC9AD7400C4905E /* notification_chime.wav in Resources */ = {isa = PBXBuildFile; fileRef = C1A100112DC9AD7400C4905E /* notification_chime.wav */; };
+		C1A100022DC9AD7400C4905E /* auction_bell.wav in Resources */ = {isa = PBXBuildFile; fileRef = C1A100122DC9AD7400C4905E /* auction_bell.wav */; };
+		C1A100032DC9AD7400C4905E /* cash_register.wav in Resources */ = {isa = PBXBuildFile; fileRef = C1A100132DC9AD7400C4905E /* cash_register.wav */; };
+		C1A100042DC9AD7400C4905E /* alert_horn.wav in Resources */ = {isa = PBXBuildFile; fileRef = C1A100142DC9AD7400C4905E /* alert_horn.wav */; };
+		C1A100052DC9AD7400C4905E /* carmall_alert.wav in Resources */ = {isa = PBXBuildFile; fileRef = C1A100152DC9AD7400C4905E /* carmall_alert.wav */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -54,6 +59,11 @@
 		78E0A7A72DC9AD7400C4905E /* FlutterGeneratedPluginSwiftPackage */ = {isa = PBXFileReference; lastKnownFileType = wrapper; name = FlutterGeneratedPluginSwiftPackage; path = Flutter/ephemeral/Packages/FlutterGeneratedPluginSwiftPackage; sourceTree = "<group>"; };
 		A1B2C3D42DC9AD7400C4905E /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		A1B2C3D52DC9AD7400C4905E /* Runner.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
+		C1A100112DC9AD7400C4905E /* notification_chime.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = notification_chime.wav; sourceTree = "<group>"; };
+		C1A100122DC9AD7400C4905E /* auction_bell.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = auction_bell.wav; sourceTree = "<group>"; };
+		C1A100132DC9AD7400C4905E /* cash_register.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = cash_register.wav; sourceTree = "<group>"; };
+		C1A100142DC9AD7400C4905E /* alert_horn.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = alert_horn.wav; sourceTree = "<group>"; };
+		C1A100152DC9AD7400C4905E /* carmall_alert.wav */ = {isa = PBXFileReference; lastKnownFileType = audio.wav; path = carmall_alert.wav; sourceTree = "<group>"; };
 		7AFA3C8E1D35360C0083082E /* Release.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; name = Release.xcconfig; path = Flutter/Release.xcconfig; sourceTree = "<group>"; };
 		9740EEB21CF90195004384FC /* Debug.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Debug.xcconfig; path = Flutter/Debug.xcconfig; sourceTree = "<group>"; };
 		9740EEB31CF90195004384FC /* Generated.xcconfig */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.xcconfig; name = Generated.xcconfig; path = Flutter/Generated.xcconfig; sourceTree = "<group>"; };
@@ -129,6 +139,11 @@
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
 				A1B2C3D42DC9AD7400C4905E /* PrivacyInfo.xcprivacy */,
 				A1B2C3D52DC9AD7400C4905E /* Runner.entitlements */,
+				C1A100112DC9AD7400C4905E /* notification_chime.wav */,
+				C1A100122DC9AD7400C4905E /* auction_bell.wav */,
+				C1A100132DC9AD7400C4905E /* cash_register.wav */,
+				C1A100142DC9AD7400C4905E /* alert_horn.wav */,
+				C1A100152DC9AD7400C4905E /* carmall_alert.wav */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -235,6 +250,11 @@
 				97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */,
 				97C146FC1CF9000F007C117D /* Main.storyboard in Resources */,
 				A1B2C3D62DC9AD7400C4905E /* PrivacyInfo.xcprivacy in Resources */,
+				C1A100012DC9AD7400C4905E /* notification_chime.wav in Resources */,
+				C1A100022DC9AD7400C4905E /* auction_bell.wav in Resources */,
+				C1A100032DC9AD7400C4905E /* cash_register.wav in Resources */,
+				C1A100042DC9AD7400C4905E /* alert_horn.wav in Resources */,
+				C1A100052DC9AD7400C4905E /* carmall_alert.wav in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};

@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/utils/app_helpers.dart';
+import '../../../core/utils/auction_time_helper.dart';
 import '../../../core/widgets/app_cached_image.dart';
+import '../../../core/widgets/app_shimmer.dart';
 import '../../../core/widgets/brand_logo_widget.dart';
 import 'auction_detail_screen.dart';
 import 'live_auction_room.dart';
 import 'add_auction_screen.dart';
 import '../../../core/widgets/live_auction_effects.dart';
+import '../../../core/widgets/main_scaffold.dart';
 
 class AuctionsScreen extends StatefulWidget {
   const AuctionsScreen({super.key});
@@ -23,12 +26,19 @@ class _AuctionsScreenState extends State<AuctionsScreen> with SingleTickerProvid
   List<dynamic> _auctions = [];
   Timer? _countdownTimer;
 
+  void _onTabChanged() {
+    if (MainScaffold.activeTabNotifier.value == 1 && mounted) {
+      _fetchAuctions();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
     _tabController = TabController(length: 4, vsync: this);
     _fetchAuctions();
     _startTicker();
+    MainScaffold.activeTabNotifier.addListener(_onTabChanged);
   }
 
   void _startTicker() {
@@ -39,6 +49,7 @@ class _AuctionsScreenState extends State<AuctionsScreen> with SingleTickerProvid
 
   @override
   void dispose() {
+    MainScaffold.activeTabNotifier.removeListener(_onTabChanged);
     _tabController.dispose();
     _countdownTimer?.cancel();
     super.dispose();
@@ -134,16 +145,18 @@ class _AuctionsScreenState extends State<AuctionsScreen> with SingleTickerProvid
     return _auctions;
   }
 
-  String _formatRemainingTime(String? endsAtStr) {
+  String _formatRemainingTime(String? endsAtStr, [Map<String, dynamic>? auction, bool isUpcoming = false]) {
+    if (auction != null) {
+      final d = AuctionTimeHelper.initialRemainingFromAuction(auction, isUpcoming: isUpcoming);
+      if (d.inSeconds <= 0) return isUpcoming ? 'يبدأ الآن' : 'انتهى المزاد';
+      return AuctionTimeHelper.formatDuration(d);
+    }
     if (endsAtStr == null) return '00:00:00';
     try {
       final endsAt = DateTime.parse(endsAtStr);
       final diff = endsAt.difference(DateTime.now());
-      if (diff.isNegative) return 'انتهى المزاد';
-      final h = diff.inHours.toString().padLeft(2, '0');
-      final m = (diff.inMinutes % 60).toString().padLeft(2, '0');
-      final s = (diff.inSeconds % 60).toString().padLeft(2, '0');
-      return '$h:$m:$s';
+      if (diff.isNegative) return isUpcoming ? 'يبدأ الآن' : 'انتهى المزاد';
+      return AuctionTimeHelper.formatDuration(diff);
     } catch (_) {
       return '00:00:00';
     }
@@ -205,14 +218,12 @@ class _AuctionsScreenState extends State<AuctionsScreen> with SingleTickerProvid
         ),
       ),
       body: _isLoading
-          ? const Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  LiveAuctionTitleWave(statusText: 'جاري مزامنة المزادات الحية...'),
-                  SizedBox(height: 14),
-                  CircularProgressIndicator(color: AppColors.accent, strokeWidth: 2.5),
-                ],
+          ? ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: 3,
+              itemBuilder: (_, __) => const Padding(
+                padding: EdgeInsets.only(bottom: 16),
+                child: ShimmerBox(width: double.infinity, height: 220, radius: 20),
               ),
             )
           : Column(
@@ -262,12 +273,17 @@ class _AuctionsScreenState extends State<AuctionsScreen> with SingleTickerProvid
           final vehicle = (auction['vehicle'] as Map<String, dynamic>?) ?? {};
           final status = auction['status']?.toString().toLowerCase() ?? 'upcoming';
           final isLive = status == 'live' || auction['is_live'] == true;
+          final isUpcoming = status == 'upcoming' || auction['is_upcoming'] == true;
           final isEnded = status == 'completed' || status == 'ended' || auction['is_ended'] == true;
           final title = vehicle['ad_title'] ?? '${vehicle['make'] ?? 'مركبة'} ${vehicle['model'] ?? ''} ${vehicle['year'] ?? ''}';
           final brandName = vehicle['make'] ?? 'فورد';
           final currentBid = auction['current_bid'] ?? auction['highest_bid'] ?? auction['start_price'] ?? 0;
           final bidsCount = auction['bids_count'] ?? 0;
-          final remaining = _formatRemainingTime(auction['ends_at']);
+          final remaining = _formatRemainingTime(
+            isUpcoming ? auction['starts_at'] : auction['ends_at'],
+            Map<String, dynamic>.from(auction),
+            isUpcoming,
+          );
 
           return GestureDetector(
             onTap: () async {

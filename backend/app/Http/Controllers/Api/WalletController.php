@@ -47,23 +47,30 @@ class WalletController extends Controller
         $validated = $request->validate([
             'amount' => 'required|numeric|min:50|max:500000',
             'payment_method' => 'nullable|string|max:100',
-            'reference_number' => 'required|string|max:150',
+            'reference_number' => 'required_without:receipt_image|nullable|string|max:150',
+            'receipt_image' => 'nullable|image|mimes:jpeg,png,jpg,webp,heic,heif|max:5120',
             'notes' => 'nullable|string|max:500',
         ]);
+
+        $receiptPath = null;
+        if ($request->hasFile('receipt_image')) {
+            $receiptPath = $request->file('receipt_image')->store('wallet-receipts', 'uploads');
+        }
 
         $req = WalletDepositRequest::create([
             'user_id' => $request->user()->id,
             'amount' => (float) $validated['amount'],
-            'payment_method' => $validated['payment_method'] ?? 'حوالة مصرفية',
-            'reference_number' => $validated['reference_number'],
+            'payment_method' => $validated['payment_method'] ?? 'مصرف الوحدة - تحويل بنكي',
+            'reference_number' => $validated['reference_number'] ?? ('WAHDA-' . time()),
+            'receipt_image' => $receiptPath,
             'notes' => $validated['notes'] ?? null,
             'status' => 'pending',
         ]);
 
         return response()->json([
             'status' => 'success',
-            'message' => 'تم إرسال طلب تغذية تأمين المحفظة بنجاح، سيتم اعتماده وإضافة الرصيد بعد مراجعة الإيصال من الإدارة.',
-            'data' => $req,
+            'message' => 'تم إرسال طلب تغذية المحفظة وإيصال التحويل بنجاح! سيتم مراجعته وإضافة الرصيد من الإدارة.',
+            'data' => $req->fresh(),
         ], 201);
     }
 

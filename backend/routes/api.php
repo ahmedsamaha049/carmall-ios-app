@@ -34,7 +34,9 @@ Route::get('/metadata/truck-brands', [\App\Http\Controllers\Api\MetaDataControll
 Route::get('/metadata/heavy-equipment-brands', [\App\Http\Controllers\Api\MetaDataController::class, 'getHeavyEquipmentBrands']);
 Route::get('/metadata/equipment-types', [\App\Http\Controllers\Api\MetaDataController::class, 'getEquipmentTypes']);
 Route::get('/metadata/truck-types', [\App\Http\Controllers\Api\MetaDataController::class, 'getTruckTypes']);
+Route::get('/metadata/countries', [\App\Http\Controllers\Api\MetaDataController::class, 'getCountries']);
 Route::get('/metadata/cities', [\App\Http\Controllers\Api\MetaDataController::class, 'getCities']);
+Route::get('/metadata/settings', [\App\Http\Controllers\Api\MetaDataController::class, 'getSettings']);
 Route::get('/metadata/categories', [\App\Http\Controllers\Api\MetaDataController::class, 'getCategories']);
 Route::get('/subscription-plans', [\App\Http\Controllers\Api\SubscriptionPlanController::class, 'index']);
 
@@ -66,6 +68,9 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::post('/profile', [\App\Http\Controllers\Api\AuthController::class, 'updateProfile']);
     Route::post('/user/avatar', [\App\Http\Controllers\Api\AuthController::class, 'uploadAvatar']);
     Route::post('/user/fcm-token', [\App\Http\Controllers\Api\AuthController::class, 'registerDeviceToken']);
+    Route::post('/user/notification-sound', [\App\Http\Controllers\Api\AuthController::class, 'updateNotificationSound']);
+    Route::get('/my-showroom', [\App\Http\Controllers\Api\ShowroomController::class, 'myShowroom']);
+    Route::post('/my-showroom', [\App\Http\Controllers\Api\ShowroomController::class, 'updateMyShowroom']);
     Route::post('/user/complete-onboarding', [\App\Http\Controllers\Api\AuthController::class, 'completeOnboarding']);
     Route::post('/2fa/toggle', [\App\Http\Controllers\Api\AuthController::class, 'toggle2FA']);
 

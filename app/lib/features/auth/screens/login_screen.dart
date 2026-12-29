@@ -281,12 +281,10 @@ class _LoginScreenState extends State<LoginScreen> {
                       setModalState(() => busy = true);
                       try {
                         if (!otpSent) {
-                          final res = await ApiClient.post('/otp/send', data: {
+                          await ApiClient.post('/otp/send', data: {
                             'phone': loginCtrl.text.trim(),
                             'purpose': 'reset_password',
                           });
-                          final demo = res.data['demo_code']?.toString();
-                          if (demo != null) otpCtrl.text = demo;
                           setModalState(() {
                             otpSent = true;
                             busy = false;

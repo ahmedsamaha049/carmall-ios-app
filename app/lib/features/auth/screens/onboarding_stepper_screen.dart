@@ -89,7 +89,7 @@ class _OnboardingStepperScreenState extends State<OnboardingStepperScreen> {
           'name': _nameController.text.trim().isNotEmpty ? _nameController.text.trim() : 'مستخدم كار مول',
           'phone': _phoneController.text.trim(),
           'two_factor_enabled': false,
-          if (avatarToSave != null) 'avatar_url': avatarToSave,
+          'avatar_url': ?avatarToSave,
         };
       }
 
