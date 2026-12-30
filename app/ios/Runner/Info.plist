@@ -27,11 +27,17 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>يحتاج تطبيق كار مول إلى الوصول للكاميرا لالتقاط صور المركبات وصورة الملف الشخصي.</string>
+	<string>يحتاج تطبيق كار مول إلى الوصول للكاميرا لالتقاط صور المركبات وصورة الملف الشخصي وإيصال التحويل.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
-	<string>يحتاج تطبيق كار مول إلى الوصول لمكتبة الصور لاختيار صور المركبات وصورة الملف الشخصي.</string>
+	<string>يحتاج تطبيق كار مول إلى الوصول لمكتبة الصور لاختيار صور المركبات وصورة الملف الشخصي وإيصال التحويل.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>يحتاج تطبيق كار مول إلى حفظ صور المركبات أو الإيصالات عند طلبك.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>يحتاج تطبيق كار مول إلى موقعك الجغرافي لعرض السيارات والمعارض القريبة منك.</string>
+	<string>يحتاج تطبيق كار مول إلى موقعك الجغرافي أثناء استخدام التطبيق لعرض السيارات والمعارض والمزادات القريبة منك في مدينتك.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>يحتاج تطبيق كار مول إلى موقعك الجغرافي لتحديد مدينتك وعرض السيارات والمعارض والمزادات القريبة منك بدقة.</string>
+	<key>ITSAppUsesNonExemptEncryption</key>
+	<false/>
 	<key>LSApplicationQueriesSchemes</key>
 	<array>
 		<string>https</string>
